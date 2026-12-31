@@ -35,6 +35,7 @@ class LearnedCaptions(BaseModel):
     base: float | None = Field(default=None, gt=0, lt=1)
     letters: float | None = Field(default=None, gt=0, lt=0.5)
     upper: bool
+    narrow: bool = False
     words: int = Field(ge=1, le=8)
     color: str = Field(pattern=COLOR)
     accent: str | None = Field(default=None, pattern=COLOR)

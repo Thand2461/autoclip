@@ -272,7 +272,8 @@ def _sample(folder, look, seconds=12):
     """A video with six shots of two seconds and captions drawn in the given look."""
     fonts = folder / "fonts"
     fonts.mkdir()
-    (fonts / render.CAPTION_FONT).write_bytes((render.FONTS / render.CAPTION_FONT).read_bytes())
+    for name in (render.CAPTION_FONT, render.NARROW_FONT):
+        (fonts / name).write_bytes((render.FONTS / name).read_bytes())
     words = ["mà", "nhà", "tắm", "của", "mình", "quá", "chật", "nên", "các", "bạn", "phải", "đặt", "riêng", "một", "cái", "hộc", "âm", "tường", "đúng", "kích", "thước", "để", "đồ", "dầu", "gội"]
     cues = [{"start": i * 1.0, "end": i + 0.95, "text": " ".join(words[i * 2 % 20:i * 2 % 20 + 4])} for i in range(seconds)]
     (folder / "s.ass").write_text(render.caption_ass(cues, [(0, seconds)], look), encoding="utf-8")
@@ -297,14 +298,16 @@ def test_sample_video_teaches_pace_and_captions(tmp_path, style, upper, accent, 
     look, wanted = render.look_of({"style": "clean", "sample": found}), render.look_of({"style": style})
     assert look["size"] == pytest.approx(wanted["size"], rel=0.12)
     assert look["margin"] == pytest.approx(wanted["margin"], abs=25)
-    assert look["box"] == wanted["box"]
+    assert (look["box"], look["font"]) == (wanted["box"], wanted["font"])
 
 
 def test_highlight_behind_the_word_is_learned(tmp_path):
-    look = {**render.look_of({"style": "bold"}), "pill": "&H00552DFF", "active": "&H00FFFFFF"}
+    look = {**render.look_of({"style": "bold"}), "font": "Barlow Condensed Black", "size": 120, "pill": "&H00552DFF", "active": "&H00FFFFFF"}
     captions = learn.measure(_sample(tmp_path, look))["captions"]
     assert captions["accent_plate"] is True and captions["accent"].startswith("#F")
-    assert render.look_of({"style": "bold", "sample": {"captions": captions}})["pill"]
+    learned = render.look_of({"style": "bold", "sample": {"captions": captions}})
+    assert learned["pill"] and learned["font"] == "Barlow Condensed Black"
+    assert learned["size"] == pytest.approx(120, rel=0.12)
 
 
 def test_shots_follow_the_learned_pace():

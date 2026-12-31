@@ -22,7 +22,7 @@ from . import media, stumbles
 
 W, H, FPS = 1080, 1920, 30
 FONTS = Path(__file__).resolve().parents[2] / "assets" / "fonts"
-HEADLINE_FONT, CAPTION_FONT = "Anton-Regular.ttf", "Montserrat-ExtraBold.ttf"
+HEADLINE_FONT, CAPTION_FONT, NARROW_FONT = "Anton-Regular.ttf", "Montserrat-ExtraBold.ttf", "BarlowCondensed-Black.ttf"
 MATTE_W, MATTE_H = 270, 480
 WORDS_PER_CAPTION = 4
 RECIPE = 2  # raise it when a change here makes scenes look different, so finished scenes are rendered again
@@ -46,18 +46,20 @@ def _ass_color(value: str) -> str:
 
 def look_of(options: dict[str, Any]) -> dict[str, Any]:
     """The chosen text style, with what a sample video taught on top of it."""
-    base = {"words": WORDS_PER_CAPTION, "margin": 470, "pill": None, "plate": "&H00151210", **STYLES[options["style"]]}
+    base = {"font": "Montserrat ExtraBold", "words": WORDS_PER_CAPTION, "margin": 470, "pill": None, "plate": "&H00151210", **STYLES[options["style"]]}
     learned = (options.get("sample") or {}).get("captions")
     if not learned:
         return base
     color, accent = _ass_color(learned["color"]), _ass_color(learned["accent"]) if learned["accent"] else None
     pill = accent if learned["accent_plate"] else None
     size = base["size"]
-    if learned["letters"]:  # Montserrat: height of a capital, or of a small letter, to the libass font size
-        size = round(max(44, min(130, learned["letters"] * W * (2.19 if learned["upper"] else 2.87))))
+    narrow = bool(learned.get("narrow"))
+    if learned["letters"]:  # measured height of a capital, or of a small letter, to the libass font size
+        factor = (1.9 if learned["upper"] else 2.6) if narrow else (2.19 if learned["upper"] else 2.87)
+        size = round(max(44, min(160 if narrow else 130, learned["letters"] * W * factor)))
     # The line ends below the baseline. Stay clear of the edges, where apps put their own buttons.
-    margin = round(max(120, min(1500, H * (1 - learned["base"]) - 0.28 * size))) if learned["base"] else base["margin"]
-    return {**base, "caption": color, "active": color if pill or not accent else accent, "pill": pill, "headline": accent or color, "upper": learned["upper"],
+    margin = round(max(120, min(1500, H * (1 - learned["base"]) - (0.22 if narrow else 0.28) * size))) if learned["base"] else base["margin"]
+    return {**base, "font": "Barlow Condensed Black" if narrow else base["font"], "caption": color, "active": color if pill or not accent else accent, "pill": pill, "headline": accent or color, "upper": learned["upper"],
             "words": learned["words"], "size": size, "margin": margin, "box": bool(learned["plate"]),
             "plate": _ass_color(learned["plate"]) if learned["plate"] else base["plate"], "outline": round(size * (0.23 if learned["plate"] else 0.055))}
 
@@ -96,7 +98,7 @@ def remap(parts: list[tuple[float, float]], at: float) -> float:
 def caption_ass(captions: list[dict[str, Any]], parts: list[tuple[float, float]], look: dict[str, Any], window: tuple[float, float] | None = None) -> str:
     """``window`` limits the captions to that part of the scene."""
     border = 3 if look["box"] else 1
-    header = (f"Style: C,Montserrat ExtraBold,{look['size']},{look['caption']},{look['caption']},{look['plate']},&H80000000,0,0,0,0,"
+    header = (f"Style: C,{look['font']},{look['size']},{look['caption']},{look['caption']},{look['plate']},&H80000000,0,0,0,0,"
               f"100,100,0,0,{border},{look['outline']},{0 if look['box'] else 2},2,90,90,{look['margin']},1")
     on, off = f"{{\\c{look['active']}}}", f"{{\\c{look['caption']}}}"
     if look["pill"] and not look["box"]:  # a thick outline in the highlight colour makes a rounded plate behind the word
@@ -397,7 +399,7 @@ def render(job: dict[str, Any], folder: Path, progress: Callable[[float], None],
     shutil.rmtree(work, ignore_errors=True)
     (work / "fonts").mkdir(parents=True)
     cache.mkdir(exist_ok=True)
-    for name in (HEADLINE_FONT, CAPTION_FONT):
+    for name in (HEADLINE_FONT, CAPTION_FONT, NARROW_FONT):
         shutil.copy(FONTS / name, work / "fonts" / name)
     scenes, options = job["script"]["scenes"], job["options"]
     levels = {clip_id: media.loudness(folder / "work" / f"{clip_id}.wav") for clip_id in {scene["clip"] for scene in scenes}}

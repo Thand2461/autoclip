@@ -13,6 +13,7 @@ export interface LearnedSample {
     base: number | null
     letters: number | null
     upper: boolean
+    narrow?: boolean
     words: number
     color: string
     accent: string | null

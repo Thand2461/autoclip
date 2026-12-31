@@ -211,6 +211,8 @@ def _captions(frames: list[Image.Image]) -> dict[str, Any] | None:
     tails = sum(abs(shape[1] - (base - letters)) <= 2 and letters * 0.15 < shape[3] - base < letters * 0.6 for group in shapes for shape in group)
     upper = (tall + tails) / len(heights) < 0.15
     top = base - letters
+    widths = [(shape[2] - shape[0]) / letters for group in on_line for shape in group if abs(shape[3] - shape[1] - letters) <= 2]
+    narrow = bool(widths) and statistics.median(widths) < (0.78 if upper else 0.9)
     rows = 1 + (max((count for y, count in standing.items() if y < base - letters * 1.3), default=0) >= most * 0.5)
     pad = (min(height - 2, base + max(2, round(letters * 0.15))), min(height, base + max(5, round(letters * 0.4))))
     words, ink, between, inks, ground, beside, plate_dark = [], [], [], [], [], [], []
@@ -254,7 +256,7 @@ def _captions(frames: list[Image.Image]) -> dict[str, Any] | None:
     # A highlight often fades in and out, so its colour is taken where it is strongest.
     strong = sorted((p for p in between if _hue(p) == plate), key=lambda p: max(p) - min(p))[-max(1, len(between) // 100):] if plate is not None else []
     return {
-        "base": round(base / height, 4), "letters": round(letters / width, 4), "upper": upper, "words": max(1, min(8, round(statistics.median(words)))),
+        "base": round(base / height, 4), "letters": round(letters / width, 4), "upper": upper, "narrow": narrow, "words": max(1, min(8, round(statistics.median(words)))),
         "color": _typical([p for p in every if _hue(p) == main_hue] or every),
         "accent": _typical([p for p in every if _hue(p) == accent] if accent is not None else strong) if (accent, plate) != (None, None) else None,
         "accent_plate": plate is not None, "plate": statistics.median(plate_dark) > 0.8,
