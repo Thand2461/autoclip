@@ -141,10 +141,12 @@ async def _record(page: Any, scene: dict[str, Any], frames: int, target: Path, c
 
 
 async def _draw(jobs: list[tuple[dict[str, Any], int, Path]], pictures: Path, check: Callable[[], None], report: Callable[[float], None]) -> None:
-    from playwright.async_api import async_playwright
-
+    from backend.core.optional_deps import safe_import_optional
     from backend.services.packaging_runtime import launch_kwargs
     from backend.services.studio.chromium_sandbox import install_async_sandbox
+    async_playwright = safe_import_optional("playwright.async_api", attr="async_playwright", reason="folder_edit_graphics")
+    if async_playwright is None:
+        raise EditError("graphics_missing")
     waiting, total, done = list(jobs), sum(frames for _, frames, _ in jobs), 0
 
     def tick(count: int) -> None:
