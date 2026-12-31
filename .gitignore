@@ -50,6 +50,7 @@ venv_*/
 *.flac
 *.aac
 *.ogg
+!backend/assets/sounds/*.ogg
 *.wma
 
 # 压缩文件
