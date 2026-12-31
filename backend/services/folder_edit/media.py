@@ -6,6 +6,7 @@ import json
 import os
 import re
 import subprocess
+import threading
 import wave
 from pathlib import Path
 from typing import Any
@@ -48,6 +49,15 @@ def probe(path: Path) -> dict[str, Any] | None:
     return {"duration": round(duration, 3), "width": video["width"], "height": video["height"],
             "hdr": video.get("color_transfer") in ("arib-std-b67", "smpte2084"),
             "has_audio": any(s["codec_type"] == "audio" for s in streams)}
+
+
+def frame(video: Path, at: float, target: Path) -> None:
+    """A small still picture of one moment."""
+    temp = target.with_name(f"{target.stem}-{os.getpid()}-{threading.get_ident()}.jpg")
+    ffmpeg("-ss", f"{at:.3f}", "-i", video, "-frames:v", 1, "-vf", "scale=120:-2", "-q:v", 5, temp)
+    if not temp.is_file():
+        raise RuntimeError("no picture at this time")
+    temp.replace(target)
 
 
 def has_sound(path: Path) -> bool:

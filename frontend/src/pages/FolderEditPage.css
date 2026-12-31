@@ -32,6 +32,42 @@
 .fe-progress { margin: 16px 0; }
 .fe-progress p { display: flex; justify-content: space-between; margin: 0 0 8px; font-size: 13px; color: var(--ac-sub); }
 .fe-progress p span:last-child { font-family: var(--ac-font-mono); }
+.fe-tl { margin-bottom: 28px; }
+.fe-tl-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; }
+.fe-tl-bar .ac-input { width: auto; height: 32px; padding: 0 10px; border-radius: 999px; font-size: 12.5px; }
+.fe-tl-clock { margin-left: auto; font-family: var(--ac-font-mono); font-size: 12px; color: var(--ac-sub); }
+.fe-tl-body { display: grid; grid-template-columns: max-content minmax(0, 1fr); border: 1px solid var(--ac-line); border-radius: 12px; background: var(--ac-card); overflow: hidden; }
+.fe-tl-names { padding: 0 12px; border-right: 1px solid var(--ac-line); }
+.fe-tl-names > span { display: flex; align-items: center; height: 30px; font-size: 12px; color: var(--ac-sub); white-space: nowrap; }
+.fe-tl-names > span:first-child { height: 24px; }
+.fe-tl-names > [data-track="scenes"] { height: 64px; }
+.fe-tl-scroll { overflow-x: auto; overflow-y: hidden; }
+.fe-tl-lanes { position: relative; padding-bottom: 6px; user-select: none; }
+.fe-tl-ruler { position: relative; height: 24px; cursor: pointer; touch-action: none; border-bottom: 1px solid var(--ac-line); }
+.fe-tl-ruler span { position: absolute; bottom: 4px; padding-left: 4px; border-left: 1px solid var(--ac-line); font-family: var(--ac-font-mono); font-size: 10.5px; line-height: 12px; color: var(--ac-muted); pointer-events: none; }
+.fe-tl-track { position: relative; height: 30px; }
+.fe-tl-track[data-track="scenes"] { height: 64px; }
+.fe-tl-block { position: absolute; top: 3px; bottom: 3px; display: flex; align-items: center; gap: 6px; margin-left: 1px; padding: 0 8px; overflow: hidden; white-space: nowrap; font-family: inherit; font-size: 11.5px; text-align: left; color: var(--ac-ink); background: var(--ac-thumb); border: 1px solid var(--ac-line); border-radius: 6px; cursor: grab; touch-action: none; box-sizing: border-box; }
+.fe-tl-block:focus-visible { outline: 2px solid var(--ac-accent); outline-offset: -1px; }
+.fe-tl-block[aria-pressed="true"] { border-color: var(--ac-accent); box-shadow: inset 0 0 0 1px var(--ac-accent); }
+.fe-tl-block img { height: 100%; object-fit: cover; pointer-events: none; flex-shrink: 0; }
+.fe-tl-scene { padding: 0; }
+.fe-tl-scene img { width: 32px; }
+.fe-tl-scene > span:not(.fe-tl-handle) { font-family: var(--ac-font-mono); font-size: 12px; }
+.fe-tl-scene[data-lifted] { z-index: 2; cursor: grabbing; opacity: .75; }
+.fe-tl-picture { padding-left: 0; }
+.fe-tl-picture img { width: 22px; }
+.fe-tl-caption { background: none; color: var(--ac-sub); cursor: pointer; }
+.fe-tl-sound { width: auto; border-radius: 0 999px 999px 0; border-left: 2px solid var(--ac-ink); margin-left: 0; }
+.fe-tl-music { cursor: default; color: var(--ac-sub); }
+.fe-tl-handle { position: absolute; top: 0; bottom: 0; width: 9px; cursor: ew-resize; touch-action: none; }
+.fe-tl-handle[data-edge="start"] { left: 0; }
+.fe-tl-handle[data-edge="end"] { right: 0; }
+.fe-tl-block:hover .fe-tl-handle, .fe-tl-block[aria-pressed="true"] .fe-tl-handle { background: var(--ac-accent); opacity: .55; }
+.fe-tl-head { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--ac-accent); pointer-events: none; z-index: 3; }
+.fe-tl-frame { position: absolute; top: 26px; z-index: 4; width: 84px; transform: translateX(-50%); padding: 4px; border: 1px solid var(--ac-line); border-radius: 8px; background: var(--ac-card); pointer-events: none; text-align: center; }
+.fe-tl-frame img { display: block; width: 100%; aspect-ratio: 9 / 16; object-fit: cover; border-radius: 5px; background: var(--ac-thumb); }
+.fe-tl-frame span { font-family: var(--ac-font-mono); font-size: 11px; color: var(--ac-sub); }
 .fe-scenes { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--ac-line); }
 .fe-scene { padding: 16px 0; border-bottom: 1px solid var(--ac-line); }
 .fe-scene-head { display: flex; align-items: center; gap: 4px; margin-bottom: 10px; }

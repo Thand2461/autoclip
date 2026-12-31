@@ -30,6 +30,7 @@ export interface EditOptions {
   cut_stumbles: boolean
   pictures: boolean
   music: 'off' | 'calm' | 'bright' | 'drive' | 'own'
+  music_volume?: number
   sounds: boolean
   zoom: boolean
   sample?: LearnedSample | null
@@ -54,6 +55,10 @@ export interface ScenePicture {
 }
 export interface PictureCandidate { id: string; kind: 'image' | 'video'; title: string; thumb: string; credit: string; link: string }
 type PictureFile = Pick<ScenePicture, 'file' | 'kind' | 'credit' | 'link'>
+export interface SceneSound { name: 'whoosh' | 'pop' | 'hit'; at: number }
+/** What the last render used: the kept stretches of each scene and its effects. */
+export interface RenderedScene { id: string; clip: string; start: number; end: number; parts: [number, number][]; sounds: SceneSound[] }
+export interface SourceLine { start: number; end: number; text: string; words?: { start: number; end: number; text: string }[] }
 export interface EditScene {
   id: string
   clip: string
@@ -62,6 +67,11 @@ export interface EditScene {
   headline: string
   captions: EditCaption[]
   picture?: ScenePicture | null
+  /** When the large text shows, in seconds of the clip. Without it: the whole scene. */
+  headline_start?: number | null
+  headline_end?: number | null
+  /** Own choice of effects, in seconds after the start of the scene. Without it they are placed automatically. */
+  sounds?: SceneSound[] | null
 }
 export interface EditSummary {
   id: string
@@ -77,7 +87,8 @@ export interface EditSummary {
 export interface EditJob extends EditSummary {
   options: EditOptions
   note?: string
-  clips: { id: string; name: string; duration: number; skipped: string | null; lines: unknown[] | null }[]
+  clips: { id: string; name: string; duration: number; skipped: string | null; lines: SourceLine[] | null }[]
+  timeline?: RenderedScene[]
   script: { title: string; idea: string; model: string; picture_problem?: string; scenes: EditScene[] } | null
 }
 export interface Readiness { writer: string | null; listening: boolean; weak_model: string | null; pictures: 'pexels' | 'openverse' }
@@ -123,6 +134,8 @@ export const folderEditApi = {
   sampleUrl: (id: string) => url(`/samples/${id}/picture`),
   soundUrl: (name: string) => url(`/sounds/${name}`),
   pictureUrl: (id: string, file: string) => url(`/${id}/pictures/${file}`),
+  /** A small picture of a source clip; `at` is rounded to a tenth of a second. */
+  frameUrl: (id: string, clip: string, at: number) => url(`/${id}/frames/${clip}/${Math.max(0, Math.round(at * 10))}`),
   videoUrl: (job: EditSummary) => url(`/${job.id}/video?v=${job.rendered_at ?? 0}`),
   downloadUrl: (job: EditSummary) => url(`/${job.id}/video?download=true`),
   posterUrl: (job: EditSummary) => url(`/${job.id}/poster?v=${job.rendered_at ?? 0}`),

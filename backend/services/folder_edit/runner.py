@@ -69,7 +69,7 @@ def _run(job_id: str, rewrite: bool, note: str) -> None:
             problem = pictures.illustrate(job["script"]["scenes"], folder, stage("illustrating"), check)
             job = store.update(job_id, script={**job["script"], "picture_problem": problem})
         duration = render.render(job, folder, stage("rendering"), check)
-        store.update(job_id, status="done", stage="", progress=100, rendered_at=time.time(), duration=duration)
+        store.update(job_id, status="done", stage="", progress=100, rendered_at=time.time(), duration=duration, timeline=job["timeline"])
     except Cancelled:
         _finish(job_id, "cancelled", None)
     except EditError as exc:

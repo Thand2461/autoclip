@@ -6,7 +6,7 @@ import { folderEditApi, type EditOptions } from './api'
 import SampleRow from './SampleRow'
 
 export const DEFAULT_OPTIONS: EditOptions = {
-  target_seconds: 45, style: 'bold', captions: 'auto', headline: true, cut_silence: true, cut_stumbles: true, pictures: true, zoom: true, music: 'calm', sounds: true,
+  target_seconds: 45, style: 'bold', captions: 'auto', headline: true, cut_silence: true, cut_stumbles: true, pictures: true, zoom: true, music: 'calm', music_volume: 0, sounds: true,
 }
 
 const LENGTHS = [30, 45, 60, 90]
@@ -75,6 +75,12 @@ const OptionRows: React.FC<Props> = ({ value, onChange, showLength = true, music
             options={(['off', 'calm', 'bright', 'drive', 'own'] as const).map(v => ({ value: v, label: t(v === 'off' ? 'folder_edit.captions_off' : `folder_edit.music_${v}`) }))} />
         </div>
       </Row>
+      {value.music !== 'off' && (
+        <Row label={t('folder_edit.music_volume')}>
+          <Segmented size="sm" ariaLabel={t('folder_edit.music_volume')} value={String(value.music_volume ?? 0)} onChange={volume => set({ music_volume: Number(volume) })}
+            options={([['-6', 'low'], ['0', 'mid'], ['6', 'high']] as const).map(([v, name]) => ({ value: v, label: t(`folder_edit.volume_${name}`) }))} />
+        </Row>
+      )}
       {(['sounds', 'headline', 'pictures', 'cut_stumbles', 'cut_silence', 'zoom'] as const).map(key => (
         <Row key={key} label={t(`folder_edit.${key}`)} hint={key === 'pictures' || key === 'cut_stumbles' ? t(`folder_edit.${key}_hint`) : undefined}>
           <Switch checked={value[key]} onChange={checked => set({ [key]: checked })} aria-label={t(`folder_edit.${key}`)} />

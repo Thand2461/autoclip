@@ -254,6 +254,10 @@ def test_sounds_music_and_only_changed_scenes_are_rendered_again(client, tmp_pat
     events = render.sound_events(plans, [{"clip": "c1"}, {"clip": "c1"}, {"clip": "c1"}])
     assert events == [("hit", 0.05), ("pop", 4.0), ("whoosh", 5.8)]
     go(sounds=True, headline=True)
+    assert [scene["parts"] for scene in job["timeline"]] and job["timeline"][0]["sounds"] == []
+    scenes[0]["sounds"] = [{"name": "pop", "at": 1.0}, {"name": "hit", "at": 99}]
+    go(sounds=True)
+    assert job["timeline"][0]["sounds"] == [{"name": "pop", "at": 1.0}]
 
 
 def test_hdr_clip_becomes_an_ordinary_video(tmp_path):
@@ -342,6 +346,36 @@ def test_music_upload_and_preview(client):
     folder = store.directory(job["id"])
     assert (folder / "music").read_bytes() == good and not list(folder.glob("*.part"))
     assert render.music_file({}, folder) == folder / "music" and render.music_file({"music": "off"}, folder) is None
+
+
+def test_timeline_pictures_and_own_sounds(client, tmp_path):
+    job = store.create("", {}, {})
+    folder = store.directory(job["id"])
+    subprocess.run([media.get_ffmpeg_path(), "-v", "error", "-f", "lavfi", "-i", "testsrc=s=360x640:d=2", str(folder / "clips" / "000.mp4")], check=True)
+    store.update(job["id"], clips=[{"id": "c1", "file": "000.mp4", "duration": 2.0}])
+    url = f"/folder-edits/{job['id']}/frames"
+    assert Image.open(io.BytesIO(client.get(f"{url}/c1/12").content)).size == (120, 214)
+    assert client.get(f"{url}/c1/9999").status_code == 200  # past the end: the last picture
+    assert client.get(f"{url}/c2/1").status_code == 404 and client.get(f"{url}/c1/-1").status_code == 422
+    plans = [{"headline": "A", "length": 3.0, "window": None}, {"headline": "B", "length": 3.0, "window": None}]
+    assert render.sound_events(plans, [{"clip": "c1", "sounds": []}, {"clip": "c1", "sounds": [{"name": "pop", "at": 1.5}]}]) == [("pop", 4.5)]
+
+
+def test_trimmed_scene_drops_the_words_it_no_longer_holds():
+    cue = {"start": 0.0, "end": 4.0, "text": "một hai ba bốn"}
+    look = render.look_of({"style": "clean"})
+    assert "ba bốn" in render.caption_ass([cue], [(2.05, 4.0)], look) and "hai" not in render.caption_ass([cue], [(2.05, 4.0)], look)
+    timed = {**cue, "words": [[0, 1], [1, 2], [2, 3], [3, 4]]}
+    assert ",một hai\n" in render.caption_ass([timed], [(0, 2.0)], look).replace("}", ",")
+
+
+def test_large_text_can_have_its_own_time(tmp_path):
+    scene = {"id": "a", "clip": "c1", "start": 0.0, "end": 6.0, "headline": "giá", "captions": [], "headline_start": 2.0, "headline_end": 4.0}
+    options = {"style": "bold", "captions": "off", "cut_silence": False}
+    plan = render.plan_scene(0, scene, {"file": "a", "duration": 6.0}, [0.0] * 300, options, tmp_path)
+    assert plan["text_at"] == pytest.approx((2.0, 4.0), abs=0.15)
+    moved = render.plan_scene(0, {**scene, "headline_end": 5.0}, {"file": "a", "duration": 6.0}, [0.0] * 300, options, tmp_path)
+    assert moved["key"] != plan["key"] and moved["base_key"] == plan["base_key"]
 
 
 def test_picture_sources_and_key(client, monkeypatch):

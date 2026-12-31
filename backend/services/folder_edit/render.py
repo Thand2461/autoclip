@@ -25,7 +25,7 @@ FONTS = Path(__file__).resolve().parents[2] / "assets" / "fonts"
 HEADLINE_FONT, CAPTION_FONT, NARROW_FONT = "Anton-Regular.ttf", "Montserrat-ExtraBold.ttf", "BarlowCondensed-Black.ttf"
 MATTE_W, MATTE_H = 270, 480
 WORDS_PER_CAPTION = 4
-RECIPE = 2  # raise it when a change here makes scenes look different, so finished scenes are rendered again
+RECIPE = 3  # raise it when a change here makes scenes look different, so finished scenes are rendered again
 SOUNDS = Path(__file__).resolve().parents[2] / "assets" / "sounds"
 VOICE_LUFS, MUSIC_LUFS = -14.0, -24.0  # the music also ducks under speech
 EFFECTS = {"whoosh": 0.22, "pop": 0.22, "hit": 0.4}
@@ -107,26 +107,26 @@ def caption_ass(captions: list[dict[str, Any]], parts: list[tuple[float, float]]
         on = f"{{\\c{look['pill']}}}"
     events = []
     for cue in captions:
-        begin, end = remap(parts, cue["start"]), remap(parts, cue["end"])
+        end = remap(parts, cue["end"])
         words = _plain(cue["text"]).split()
-        if not words or end - begin < 0.1:
+        if not words or end - remap(parts, cue["start"]) < 0.1:
             continue
         if look["upper"]:
             words = [word.upper() for word in words]
         weights = [len(word) + 1.5 for word in words]
-        scale, at, times = (end - begin) / sum(weights), begin, []
+        scale, at, times = (cue["end"] - cue["start"]) / sum(weights), cue["start"], []
         for weight in weights:
-            times.append((at, at + weight * scale))
+            times.append((remap(parts, at), remap(parts, at + weight * scale)))
             at += weight * scale
         if len(cue.get("words") or []) == len(words):  # the speech model's own times
             starts = [remap(parts, word[0]) for word in cue["words"]]
             times = list(itertools.pairwise([*starts, max(end, starts[-1])]))
         if window:
             times = [(max(a, window[0]), min(b, window[1])) for a, b in times]
-            kept = [i for i, (a, b) in enumerate(times) if b - a > 0.02]
-            if not kept:
-                continue
-            words, times = words[kept[0]:kept[-1] + 1], times[kept[0]:kept[-1] + 1]
+        kept = [i for i, (a, b) in enumerate(times) if b - a > 0.08]  # a trimmed scene no longer holds every word
+        if not kept:
+            continue
+        words, times = words[kept[0]:kept[-1] + 1], times[kept[0]:kept[-1] + 1]
         count = max(1, round(len(words) / look["words"]))
         edges = [round(i * len(words) / count) for i in range(count + 1)]
         for low, high in itertools.pairwise(edges):
@@ -180,12 +180,12 @@ def place_headline(frames: list[bytes], width: int, height: int) -> tuple[int, b
     return (best[1], True) if best else (300, False)
 
 
-def headline_ass(text: str, look: dict[str, Any], y: int, size: int, duration: float) -> str:
+def headline_ass(text: str, look: dict[str, Any], y: int, size: int, start: float, end: float) -> str:
     header = (f"Style: H,Anton,{size},{look['headline']},{look['headline']},&H00201A16,&H90000000,0,0,0,0,"
               "100,100,0,0,1,0,5,5,20,20,0,1")
     # \an5 centres on the line box; Anton's glyphs sit slightly above it.
     move = f"{{\\an5\\move({W // 2},{y + 50},{W // 2},{y},0,220)\\fad(160,120)}}"
-    return _ass(header, [f"Dialogue: 0,{_clock(0)},{_clock(duration)},H,,0,0,0,,{move}{text}"])
+    return _ass(header, [f"Dialogue: 0,{_clock(start)},{_clock(end)},H,,0,0,0,,{move}{text}"])
 
 
 def _matte_frames(matte: Path) -> list[bytes]:
@@ -242,6 +242,12 @@ def plan_scene(index: int, scene: dict[str, Any], clip: dict[str, Any], levels: 
         if window[1] - window[0] < 0.5:
             window = None
 
+    total = sum(b - a for a, b in parts)
+    text_at = (0.0, total)
+    if scene.get("headline_start") is not None and scene.get("headline_end") is not None:
+        shown = remap(parts, scene["headline_start"]), remap(parts, scene["headline_end"])
+        text_at = shown if shown[1] - shown[0] >= 0.3 else text_at
+
     look = look_of(options)
     # A picture hides captions that are part of the clip, so it brings its own.
     show = options["captions"] == "on" or (options["captions"] == "auto" and not clip.get("burned_captions"))
@@ -249,12 +255,12 @@ def plan_scene(index: int, scene: dict[str, Any], clip: dict[str, Any], levels: 
     pace = (options.get("sample") or {}).get("shot") if options.get("zoom", True) else None
     pieces = [(a, b, 1.12 if (index + number) % 2 else 1.0) for a, b, number in shots(parts, captions, pace)] if pace else None
     plan = {
-        "start": start, "end": end, "parts": parts, "length": sum(b - a for a, b in parts), "window": window, "picture": path if window else None,
+        "start": start, "end": end, "parts": parts, "length": total, "window": window, "picture": path if window else None,
         "zoom": 1.08 if index % 2 and options.get("zoom", True) else 1.0, "pieces": pieces, "look": look, "captions": text,
-        "headline": _plain(scene.get("headline") or "").upper() if options.get("headline", True) else "",
+        "headline": _plain(scene.get("headline") or "").upper() if options.get("headline", True) else "", "text_at": text_at,
     }
     plan["base_key"] = _key(clip["file"], bool(clip.get("hdr")), start, end, parts, pieces or plan["zoom"])
-    plan["key"] = _key(plan["base_key"], plan["headline"], look["headline"], text, window, path.name if window else None)
+    plan["key"] = _key(plan["base_key"], plan["headline"], text_at, look["headline"], text, window, path.name if window else None)
     return plan
 
 
@@ -309,7 +315,7 @@ def render_scene(plan: dict[str, Any], clip: dict[str, Any], work: Path, cache: 
         y, behind = place_headline(_matte_frames(matte) if matte.is_file() else [], width, height)
         # libass sizes fonts by ascent + descent, Pillow by the em square.
         ascent, descent = ImageFont.truetype(str(FONTS / HEADLINE_FONT), size).getmetrics()
-        (work / f"{name}.head.ass").write_text(headline_ass(headline, plan["look"], y, ascent + descent, length), encoding="utf-8")
+        (work / f"{name}.head.ass").write_text(headline_ass(headline, plan["look"], y, ascent + descent, *plan["text_at"]), encoding="utf-8")
         if behind:
             mask = inputs.count("-i")
             inputs += ["-i", matte]
@@ -341,19 +347,31 @@ def _loudness(*source: Any, cwd: Path | None = None) -> float | None:
     return float(found[-1]) if found and float(found[-1]) > -60 else None
 
 
-def sound_events(plans: list[dict[str, Any]], scenes: list[dict[str, Any]]) -> list[tuple[str, float]]:
-    """(effect, time): a hit under the first large text, air at a change of scene, a pop when a picture appears."""
-    events, at, last_whoosh = [], 0.0, -9.0
-    for i, plan in enumerate(plans):
-        if i == 0 and plan["headline"]:
-            events.append(("hit", 0.05))
-        elif i and (plan["headline"] or scenes[i]["clip"] != scenes[i - 1]["clip"]) and at - last_whoosh >= 2.5:
-            events.append(("whoosh", max(0.0, at - 0.2)))
-            last_whoosh = at
-        if plan["window"] and plan["window"][0] > 0.4:
-            events.append(("pop", at + plan["window"][0]))
+def scene_sounds(plans: list[dict[str, Any]], scenes: list[dict[str, Any]]) -> list[list[tuple[str, float]]]:
+    """(effect, seconds after the start of the scene) for each scene. The user's own choice wins. Otherwise: a hit under
+    the first large text, air at a change of scene, a pop when a picture appears."""
+    found, at, last_whoosh = [], 0.0, -9.0
+    for i, (plan, scene) in enumerate(zip(plans, scenes, strict=True)):
+        events = []
+        if scene.get("sounds") is not None:
+            events = [(sound["name"], sound["at"]) for sound in scene["sounds"] if sound["at"] < plan["length"]]
+        else:
+            if i == 0 and plan["headline"]:
+                events.append(("hit", 0.05))
+            elif i and (plan["headline"] or scene["clip"] != scenes[i - 1]["clip"]) and at - last_whoosh >= 2.5:
+                events.append(("whoosh", -0.2))
+                last_whoosh = at
+            if plan["window"] and plan["window"][0] > 0.4:
+                events.append(("pop", plan["window"][0]))
+        found.append(events)
         at += plan["length"]
-    return events
+    return found
+
+
+def sound_events(plans: list[dict[str, Any]], scenes: list[dict[str, Any]]) -> list[tuple[str, float]]:
+    """(effect, time in the video)."""
+    starts = itertools.accumulate((plan["length"] for plan in plans), initial=0.0)
+    return [(name, max(0.0, start + at)) for start, sounds in zip(starts, scene_sounds(plans, scenes), strict=False) for name, at in sounds]
 
 
 def music_file(options: dict[str, Any], folder: Path) -> Path | None:
@@ -365,7 +383,7 @@ def music_file(options: dict[str, Any], folder: Path) -> Path | None:
     return path if path.is_file() else None
 
 
-def _mix(work: Path, total: float, music: Path | None, events: list[tuple[str, float]]) -> tuple[list[Any], str]:
+def _mix(work: Path, total: float, music: Path | None, events: list[tuple[str, float]], volume: float = 0) -> tuple[list[Any], str]:
     """(extra inputs, filter graph): speech at a steady level, music well below it, short effects between."""
     voice = _loudness("-f", "concat", "-safe", 0, "-i", "list.txt", cwd=work)
     gain = max(-15.0, min(20.0, VOICE_LUFS - voice)) if voice is not None else 0.0
@@ -377,7 +395,7 @@ def _mix(work: Path, total: float, music: Path | None, events: list[tuple[str, f
         if level is not None:
             inputs += ["-stream_loop", -1, "-i", music]
             graph[0] = graph[0].replace("[voice]", ",asplit[voice][key]")
-            graph.append(f"[1:a]aresample=48000,aformat=channel_layouts=stereo,volume={MUSIC_LUFS - level:.2f}dB,atrim=0:{total:.3f},"
+            graph.append(f"[1:a]aresample=48000,aformat=channel_layouts=stereo,volume={MUSIC_LUFS + volume - level:.2f}dB,atrim=0:{total:.3f},"
                          f"afade=t=in:d=0.3,afade=t=out:st={max(0.0, total - 1.2):.3f}:d=1.2[bed];"
                          "[bed][key]sidechaincompress=threshold=0.06:ratio=3:attack=30:release=450[music]")
             layers.append("music")
@@ -428,7 +446,7 @@ def render(job: dict[str, Any], folder: Path, progress: Callable[[float], None],
         check()
         (work / "list.txt").write_text("".join(f"file '../cache/{plan['key']}.scene.mov'\n" for plan in plans), encoding="utf-8")
         total = sum(plan["length"] for plan in plans)
-        extra, audio = _mix(work, total, music_file(options, folder), sound_events(plans, scenes) if options.get("sounds") else [])
+        extra, audio = _mix(work, total, music_file(options, folder), sound_events(plans, scenes) if options.get("sounds") else [], options.get("music_volume", 0))
         temp = work / "final.mp4"
         media.ffmpeg("-f", "concat", "-safe", 0, "-i", "list.txt", *extra, "-filter_complex", audio, "-map", "0:v", "-map", "[a]",
                      "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", temp.name, cwd=work)
@@ -448,6 +466,10 @@ def render(job: dict[str, Any], folder: Path, progress: Callable[[float], None],
         for path in cache.iterdir():
             if path.name.split(".")[0] not in used:
                 path.unlink(missing_ok=True)
+        # What the timeline shows: which part of which clip is where, and the effects that were placed.
+        job["timeline"] = [{"id": scene["id"], "clip": scene["clip"], "start": scene["start"], "end": scene["end"], "parts": plan["parts"],
+                            "sounds": [{"name": name, "at": round(at, 3)} for name, at in sounds]}
+                           for scene, plan, sounds in zip(scenes, plans, scene_sounds(plans, scenes), strict=True)]
         return info["duration"]
     finally:
         shutil.rmtree(work, ignore_errors=True)

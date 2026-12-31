@@ -31,7 +31,7 @@ const ScriptEditor: React.FC<{ job: EditJob; scenes: EditScene[]; onChange: (sce
           </label>
         )
         return (
-          <li key={scene.id} className="fe-scene">
+          <li key={scene.id} id={`fe-scene-${scene.id}`} className="fe-scene">
             <div className="fe-scene-head">
               <span className="fe-scene-name"><b>{t('folder_edit.scene', { n: index + 1 })}</b> {clip?.name}</span>
               <Btn variant="text" size="sm" disabled={disabled || index === 0} onClick={() => move(index, -1)}>{t('folder_edit.move_up')}</Btn>

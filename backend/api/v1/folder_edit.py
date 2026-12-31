@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Literal
 
 from fastapi import APIRouter, File, Form, HTTPException, Query, UploadFile
+from fastapi import Path as PathParam
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field, ValidationError, model_validator
 
@@ -61,6 +62,7 @@ class Options(BaseModel):
     pictures: bool = True
     zoom: bool = True
     music: Literal["off", "calm", "bright", "drive", "own"] = "calm"
+    music_volume: int = Field(default=0, ge=-12, le=12)  # dB
     sounds: bool = True
     sample: Sample | None = None
 
@@ -91,6 +93,11 @@ class Picture(BaseModel):
     tried: bool = False
 
 
+class Sound(BaseModel):
+    name: Literal["whoosh", "pop", "hit"]
+    at: float = Field(ge=-1, le=3600)  # seconds after the start of the scene
+
+
 class Scene(BaseModel):
     id: str = Field(max_length=20)
     clip: str = Field(max_length=10)
@@ -99,6 +106,9 @@ class Scene(BaseModel):
     headline: str = Field(default="", max_length=40)
     captions: list[Caption] = Field(max_length=200)
     picture: Picture | None = None
+    headline_start: float | None = Field(default=None, ge=0)
+    headline_end: float | None = Field(default=None, ge=0)
+    sounds: list[Sound] | None = Field(default=None, max_length=50)
 
     @model_validator(mode="after")
     def _ordered(self):
@@ -332,6 +342,23 @@ def _file(job_id: str, name: str, media_type: str, download: str | None = None):
 @router.get("/{job_id}/video")
 def video(job_id: str, download: bool = False):
     return _file(job_id, "final.mp4", "video/mp4", f"video-{job_id}.mp4" if download else None)
+
+
+@router.get("/{job_id}/frames/{clip_id}/{tenths}")
+def clip_frame(job_id: str, clip_id: str, tenths: int = PathParam(ge=0, le=1_000_000)):
+    """A small picture of a source clip, for the timeline. Kept after the first request."""
+    clip = next((clip for clip in _get(job_id)["clips"] if clip["id"] == clip_id and clip.get("duration")), None)
+    if not clip:
+        raise HTTPException(404, "file not found")
+    folder = store.directory(job_id)
+    (folder / "frames").mkdir(exist_ok=True)
+    path = folder / "frames" / f"{clip_id}-{tenths}.jpg"
+    if not path.is_file():
+        try:
+            media.frame(folder / "clips" / clip["file"], min(tenths / 10, max(0, clip["duration"] - 0.2)), path)
+        except RuntimeError:
+            raise HTTPException(404, "file not found") from None
+    return FileResponse(path, media_type="image/jpeg", headers={"Cache-Control": "max-age=86400"})
 
 
 @router.get("/{job_id}/poster")

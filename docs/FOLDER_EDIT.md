@@ -25,6 +25,9 @@ Trong **Cài đặt**, chọn hai model:
 | Dựng | Cắt lặng, đặt chữ lớn sau người, phụ đề theo từng từ, đổi clip HDR về màu thường, cân âm lượng, nhạc nền tự nhỏ khi có lời, tiếng động khi chuyển cảnh | `render.py` |
 
 Kết quả từng bước được giữ lại trong `<data>/folder-edits/<id>/`, nên khi thử lại app làm tiếp từ chỗ dừng.
+**Timeline**: kéo cảnh để đổi chỗ, kéo mép để cắt hoặc nới, cắt đôi tại vạch xanh, kéo chữ lớn, hình và tiếng động, hoàn tác bằng Ctrl+Z. Phụ đề đi theo lời nói nên không kéo được; sửa chữ ở danh sách cảnh bên dưới.
+Trình phát luôn chiếu bản đã dựng. Thay đổi trên timeline chỉ có trong video sau khi bấm Dựng lại. Sau mỗi lần dựng, `job["timeline"]` ghi lại phần nào của clip nằm ở đâu để giao diện vẽ đúng thời lượng.
+
 **Học từ video mẫu** (`learn.py`): app đo nhịp cắt, vị trí, cỡ, màu chữ, màu nhấn, nền chữ và số từ mỗi lần hiện của một video mẫu. Phép đo chạy trên máy, không gọi model AI và không giữ lại video mẫu.
 Nhịp cắt được áp bằng cách đổi cỡ khung tại chỗ bắt đầu một câu hoặc một từ. App chỉ chọn giữa chữ thường và chữ hẹp, không nhận ra đúng phông của mẫu, và không học hiệu ứng chuyển cảnh, màu phim hay nhạc; phụ đề phải nằm giữa khung và đứng yên một chỗ.
 Cảnh đã dựng nằm trong `cache/`; khi dựng lại, app chỉ dựng những cảnh có thay đổi rồi ghép, không nén hình thêm lần nữa.

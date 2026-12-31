@@ -1,13 +1,15 @@
-import React, { useCallback, useEffect, useState } from 'react'
+import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { t } from '../i18n'
 import { Btn, Icon, ProgressLine, Row, Section, StatusDot } from '../ui'
 import OptionRows, { DEFAULT_OPTIONS } from '../features/folderEdit/OptionRows'
 import ScriptEditor from '../features/folderEdit/ScriptEditor'
+import Timeline from '../features/folderEdit/Timeline'
+import { useSceneHistory } from '../features/folderEdit/useSceneHistory'
 import {
   errorText, folderEditApi, isActive, showError,
-  type EditJob, type EditOptions, type EditScene, type EditSummary, type Readiness,
+  type EditJob, type EditOptions, type EditSummary, type Readiness,
 } from '../features/folderEdit/api'
 import './FolderEditPage.css'
 
@@ -163,7 +165,8 @@ const NewEdit: React.FC = () => {
 const EditResult: React.FC<{ id: string }> = ({ id }) => {
   const navigate = useNavigate()
   const [job, setJob] = useState<EditJob | null>(null)
-  const [scenes, setScenes] = useState<EditScene[]>([])
+  const { scenes, setScenes, reset, undo, redo } = useSceneHistory()
+  const video = useRef<HTMLVideoElement>(null)
   const [options, setOptions] = useState<EditOptions>(DEFAULT_OPTIONS)
   const [note, setNote] = useState('')
   const [musicName, setMusicName] = useState('')
@@ -177,7 +180,7 @@ const EditResult: React.FC<{ id: string }> = ({ id }) => {
       const next = await folderEditApi.get(id)
       setJob(next)
       if (isActive(next)) return true
-      setScenes(next.script?.scenes ?? [])
+      reset(next.script?.scenes ?? [])
       // Edits from before the built-in music only know an own file.
       setOptions({ ...DEFAULT_OPTIONS, ...next.options, music: next.options.music ?? 'own' })
       setNote(next.note ?? '')
@@ -186,7 +189,7 @@ const EditResult: React.FC<{ id: string }> = ({ id }) => {
       if ((error as { response?: { status?: number } }).response?.status === 404) { navigate('/auto-edit'); return false }
       throw error
     }
-  }, [id, run, navigate]))
+  }, [id, run, navigate, reset]))
 
   if (!job) return <div className="ac-page" />
   const busy = isActive(job) || sending
@@ -197,6 +200,7 @@ const EditResult: React.FC<{ id: string }> = ({ id }) => {
       setRun(value => value + 1)
     } catch (error) { showError(error) } finally { setSending(false) }
   }
+  const render = () => act(() => folderEditApi.render(job.id, { scenes, options }))
   const pickMusic = async (file: File) => {
     setSending(true)
     try { await folderEditApi.uploadMusic(job.id, file); setMusicName(file.name) } catch (error) { showError(error) } finally { setSending(false) }
@@ -233,7 +237,7 @@ const EditResult: React.FC<{ id: string }> = ({ id }) => {
       <div className="fe-result">
         <div className="fe-player">
           {job.rendered_at
-            ? <video controls playsInline poster={folderEditApi.posterUrl(job)} src={folderEditApi.videoUrl(job)} />
+            ? <video ref={video} controls playsInline poster={folderEditApi.posterUrl(job)} src={folderEditApi.videoUrl(job)} />
             : <div className="fe-player-empty" />}
           {job.rendered_at && (
             <div className="fe-actions">
@@ -248,11 +252,15 @@ const EditResult: React.FC<{ id: string }> = ({ id }) => {
               {job.script.picture_problem && scenes.some(scene => scene.picture && !scene.picture.file) && (
                 <p className="ac-note ac-note--warn">{errorText(job.script.picture_problem)}</p>
               )}
+              <Timeline job={job} scenes={scenes} onChange={setScenes} video={video} disabled={busy} history={{ undo, redo }}
+                changed={scenes !== job.script.scenes} onRender={render}
+                shows={{ headline: options.headline, pictures: options.pictures, sounds: options.sounds, music: options.music === 'off' ? '' : options.music === 'own' ? musicName || t('folder_edit.music_own') : t(`folder_edit.music_${options.music}`) }}
+                onOpen={scene => document.getElementById(`fe-scene-${scene}`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })} />
               <ScriptEditor job={job} scenes={scenes} onChange={setScenes} disabled={busy} />
               <p className="ac-hint">{t('folder_edit.script_hint')} {t('folder_edit.written_by', { model: job.script.model })}</p>
               <OptionRows value={options} onChange={setOptions} showLength={false} musicName={musicName} onMusicFile={pickMusic} />
               <div className="fe-actions">
-                <Btn variant="cta" disabled={busy} onClick={() => act(() => folderEditApi.render(job.id, { scenes, options }))}>{t('folder_edit.render')}</Btn>
+                <Btn variant="cta" disabled={busy} onClick={render}>{t('folder_edit.render')}</Btn>
               </div>
               <textarea className="ac-input ac-textarea fe-field" style={{ minHeight: 72 }} maxLength={1000} placeholder={t('folder_edit.note')}
                 aria-label={t('folder_edit.note')} value={note} disabled={busy} onChange={event => setNote(event.target.value)} />
