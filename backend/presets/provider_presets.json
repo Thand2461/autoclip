@@ -917,18 +917,26 @@
       "locked": true
     },
     "anthropic": {
-      "display_name": "Anthropic",
-      "short_name": "Anthropic",
-      "group": "more",
+      "display_name": "Anthropic Claude",
+      "short_name": "Claude",
+      "group": "popular",
       "protocol": "anthropic-messages",
       "base_url": "https://api.anthropic.com",
       "docs_url": "https://console.anthropic.com/settings/keys",
       "api_key_setting": "anthropic_api_key",
-      "hint": "Anthropic Claude。预置协议为 Anthropic Messages。",
+      "hint": "Anthropic 官方 Claude 接口，地址已预设。",
       "kind": "preset",
       "candidates": {
-        "analysis": [],
-        "vision": [],
+        "analysis": [
+          "claude-opus-5-6",
+          "claude-sonnet-5-6",
+          "claude-haiku-5-5"
+        ],
+        "vision": [
+          "claude-opus-5-6",
+          "claude-sonnet-5-6",
+          "claude-haiku-5-5"
+        ],
         "asr": [],
         "image": []
       },
@@ -936,7 +944,17 @@
       "locked": true,
       "capabilities": [
         "language"
-      ]
+      ],
+      "ui_name": "Claude",
+      "catalog_label": "Claude",
+      "default_model": "claude-opus-5-6",
+      "catalog": [
+        "claude-opus-5-6",
+        "claude-sonnet-5-6",
+        "claude-haiku-5-5"
+      ],
+      "legacy_ui": true,
+      "placeholder": "sk-ant-…"
     },
     "grok": {
       "display_name": "Grok（xAI）",

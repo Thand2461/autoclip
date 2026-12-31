@@ -50,6 +50,7 @@ venv_*/
 *.flac
 *.aac
 *.ogg
+!backend/assets/sounds/*.ogg
 *.wma
 
 # 压缩文件
@@ -68,6 +69,8 @@ venv_*/
 
 # 数据库文件
 *.db
+*.db-shm
+*.db-wal
 *.sqlite
 *.sqlite3
 data/autoclip.db
@@ -165,3 +168,7 @@ control/
 
 # Python 打包产物
 *.egg-info/
+
+# start-windows.bat downloads
+.runtime/
+/resources/ffmpeg/

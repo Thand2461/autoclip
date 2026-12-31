@@ -48,6 +48,12 @@ def test_critical_offline_runtime_assets_exist_and_are_packaged() -> None:
     required_assets = [
         "assets/automotion_sdk/gsap.min.js",
         "assets/fonts/NotoSansSC.ttf",
+        "assets/sounds/music-calm.ogg",
+        "assets/sounds/music-bright.ogg",
+        "assets/sounds/music-drive.ogg",
+        "assets/sounds/whoosh.ogg",
+        "assets/sounds/pop.ogg",
+        "assets/sounds/hit.ogg",
         "assets/fonts/Anton-Regular.ttf",
         "assets/fonts/BarlowCondensed-Black.ttf",
         "assets/fonts/Montserrat.ttf",

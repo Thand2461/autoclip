@@ -170,7 +170,6 @@ def _trial_once(
             }
     import httpx
 
-    from backend.core import gemini_transport
     from backend.core.custom_request_options import apply_chat_options
     from backend.core.llm_providers import (
         _ollama_thinking_chat_kwargs,
@@ -180,6 +179,7 @@ def _trial_once(
         to_max_completion_tokens,
         token_param_kwargs,
     )
+    from backend.core.native_transport import native_transport
     from backend.core.provider_model_fetch import _should_retry_direct_without_proxy
 
     payload = http_chat_body(
@@ -207,13 +207,13 @@ def _trial_once(
     payload['response_format'] = {'type': 'json_object'}
     url = base.rstrip('/') + '/chat/completions'
     headers = _chat_headers(api_key, options)
-    native = gemini_transport.is_official_gemini(provider, base)
+    native = native_transport(provider, base)
     if native:
         from backend.core.llm_providers import gemini_low_thinking_kwargs
 
         for k, v in gemini_low_thinking_kwargs(model).items():
             payload.setdefault(k, v)
-        url, headers, payload = gemini_transport.request(base, api_key, payload)
+        url, headers, payload = native.request(base, api_key, payload)
     started = time.monotonic()
     use_env_proxy = not is_local_url(base)
 
@@ -337,7 +337,7 @@ def _trial_once(
     try:
         parsed = response.json()
         if native:
-            parsed = gemini_transport.completion(parsed)
+            parsed = native.completion(parsed)
         choices = parsed.get('choices') if isinstance(parsed, dict) else None
         if isinstance(choices, list) and choices and isinstance(choices[0], dict):
             content = _completion_text(choices[0].get('message'))

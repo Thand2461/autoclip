@@ -253,7 +253,7 @@ test('saving the first-run dialog makes the import page ready without a reload',
     './firstRunGuidance': loadTs('firstRunGuidance.ts'),
   }).default
   const setup = () => { cursor = 0; return flatten(FirstRun({})) }
-  setup().filter(node => node?.type === 'button').at(-1).props.onClick()
+  setup().find(node => node?.props?.['data-main-ai'] === 'openai').props.onClick()
   const save = setup().filter(node => node?.type === 'button').at(-1)
   assert.equal(save.props.children, '一键配置模型')
   save.props.onClick()

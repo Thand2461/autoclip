@@ -97,6 +97,8 @@ export default function FirstRunSetup({
   const [step, setStep] = useState<'choose' | 'connect'>('choose')
   const initial = useRef<boolean | null>(null)
   if (settings && initial.current === null) initial.current = needsSetup(settings)
+  const [showOthers, setShowOthers] = useState(false)
+  const [mainChoice, setMainChoice] = useState<string>('')
   const [connectingAttempt, setConnectingAttempt] = useState(false)
   const [ollamaConnecting, setOllamaConnecting] = useState(false)
   const needed = !!settings && !!initial.current && (!settings.saved || connectingAttempt)
@@ -205,7 +207,17 @@ export default function FirstRunSetup({
       setOllamaConnecting(false)
     }
   }
+  const connectMain = (id: 'openai' | 'anthropic' | 'gemini') => {
+    frozen.current = true
+    touched.current = true
+    action('connect_recommended', id)
+    m.chooseProvider('analysis', id)
+    setMainChoice(id)
+    stepRef.current = 'connect'
+    setStep('connect')
+  }
   const primary = () => {
+    setMainChoice('')
     frozen.current = true
     touched.current = true
     const next = firstRunPrimaryAction(choice)
@@ -244,7 +256,7 @@ export default function FirstRunSetup({
   const snapNow = readPromoSnapshot()
   const packagedNow = !snapNow || snapNow.source === 'bundled' ? (builtinSelected?.sponsor?.registerUrl || dynamicSelected?.registerUrl || '') : ''
   const liveLink = sponsorId ? promotionRegisterUrl(sponsorId, packagedNow) : null
-  const sponsorName = choice === 'other'
+  const sponsorName = mainChoice ? PROVIDERS[mainChoice as keyof typeof PROVIDERS].short : choice === 'other'
     ? otherName
     : builtinSelected
       ? builtinSelected.short
@@ -261,7 +273,7 @@ export default function FirstRunSetup({
     : t('选择 AI 服务商')
 
   return <Dialog open={open} onClose={later} title={dialogTitle}
-    description={connecting ? (choice === 'other' || !liveLink ? t('把 API 密钥粘贴到下方即可。') : t('在浏览器完成注册后，把 API 密钥粘贴到下方。')) : undefined}
+    description={connecting ? (mainChoice || choice === 'other' || !liveLink ? t('把 API 密钥粘贴到下方即可。') : t('在浏览器完成注册后，把 API 密钥粘贴到下方。')) : undefined}
     footer={<div className="v4-setup-foot-stack">
       <div className="ac-setup-foot">
         {connecting
@@ -269,7 +281,7 @@ export default function FirstRunSetup({
           : <Btn variant="text" size="sm" onClick={later}>{t('稍后设置')}</Btn>}
         {connecting
           ? <Btn variant="cta" size="sm" className="v4-setup-foot-cta" loading={m.saving} disabled={!main || !connectionReady(main)} onClick={() => void saveConnection()}>{t('一键配置模型')}</Btn>
-          : <Btn variant="cta" size="sm" className="v4-setup-foot-cta" onClick={primary}>{t(label.key, label.values)}</Btn>}
+          : showOthers && <Btn variant="cta" size="sm" className="v4-setup-foot-cta" onClick={primary}>{t(label.key, label.values)}</Btn>}
       </div>
       {!connecting && onTryLocalPreview ? (
         <div className="v4-setup-preview-row">
@@ -315,7 +327,17 @@ export default function FirstRunSetup({
             </div>
           )}
         </> : <>
-          <div className="ac-choice-list" role="radiogroup" aria-label={t('选择 AI 服务商')}>
+          <div className="ac-choice-list">
+            {(['openai', 'anthropic', 'gemini'] as const).map(id => (
+              <button key={id} type="button" className="ac-choice" data-main-ai={id} onClick={() => connectMain(id)}>
+                <span className="ac-choice-text"><b>{id === 'openai' ? 'ChatGPT' : PROVIDERS[id].short}</b>
+                  <span title={PROVIDERS[id].hint}>{PROVIDERS[id].hint}</span></span>
+              </button>
+            ))}
+          </div>
+          <button type="button" className="ac-link-button" aria-expanded={showOthers} data-testid="setup-other-providers"
+            onClick={() => setShowOthers(value => !value)}>{t('settings.providers.group.more')}</button>
+          {showOthers && <div className="ac-choice-list" role="radiogroup" aria-label={t('选择 AI 服务商')}>
             {choices.map(id => {
               const title = optionTitle(id, language)
               if (!title) return null
@@ -356,8 +378,8 @@ export default function FirstRunSetup({
                 {choice === id && <Icon.Check />}
               </button>
             })}
-          </div>
-          {notices[choice] && <p className="ac-note">{notices[choice][noticeLanguage] || notices[choice].en || notices[choice].zh}</p>}
+          </div>}
+          {showOthers && notices[choice] && <p className="ac-note">{notices[choice][noticeLanguage] || notices[choice].en || notices[choice].zh}</p>}
           {showZeroKey && <div className="ac-import-zero-key">
             <span className="studio-muted">{t('免 API Key 快捷开始')}</span>
             <div className="studio-actions">

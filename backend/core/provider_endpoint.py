@@ -23,7 +23,7 @@ _KEY_HINTS = (
     (re.compile(r'^sk-proj-'), 'openai'),
     (re.compile(r'^sk-svcacct-'), 'openai'),
     (re.compile(r'^sk-or-'), 'compatible'),
-    (re.compile(r'^sk-ant-'), 'compatible'),
+    (re.compile(r'^sk-ant-'), 'anthropic'),
 )
 
 
@@ -146,7 +146,7 @@ def locked_chat_url(provider: Optional[str], base_url: Optional[str] = None) -> 
     """Forced official URL, or None to keep the existing chat_endpoint resolution.
 
     A stored URL whose host is in the catalog ``accepted_hosts`` (or the
-    official host) is kept — 88API's previous host still works. OpenAI with a
+    official host) is kept — 88API's previous host still works. OpenAI or Claude with a
     foreign stored URL stays as-is (legacy rows the UI already shows as
     自定义兼容). DashScope with a dedicated Aliyun host keeps the existing
     compatible-mode rewrite.
@@ -159,7 +159,7 @@ def locked_chat_url(provider: Optional[str], base_url: Optional[str] = None) -> 
             if host and host in _accepted_hosts(provider, official):
                 return rewrite_provider_base_url(cleaned, provider) or cleaned
         return official
-    if provider == 'openai':
+    if provider in {'openai', 'anthropic'}:
         cleaned = normalize_base_url(base_url)
         aliases = {official} if official else set()
         if official:

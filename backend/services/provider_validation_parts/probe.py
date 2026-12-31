@@ -188,7 +188,6 @@ def _sse_completion_text(text: str) -> str:
 def _probe(base: str, api_key: str, model: str, provider: str = 'compatible', *, options=None) -> Optional[ClassifiedUpstreamError]:
     import httpx
 
-    from backend.core import gemini_transport
     from backend.core.custom_request_options import apply_chat_options
     from backend.core.llm_providers import (
         _ollama_thinking_chat_kwargs,
@@ -199,10 +198,11 @@ def _probe(base: str, api_key: str, model: str, provider: str = 'compatible', *,
         to_max_completion_tokens,
         token_param_kwargs,
     )
+    from backend.core.native_transport import native_transport
     from backend.core.provider_model_fetch import _should_retry_direct_without_proxy
     from backend.core.upstream_errors import symbolic_error_code
 
-    native = gemini_transport.is_official_gemini(provider, base)
+    native = native_transport(provider, base)
     gemini_hint = gemini_low_thinking_kwargs(model) if native else {}
     tokens = (
         PROBE_REASONING_MAX_TOKENS
@@ -236,7 +236,7 @@ def _probe(base: str, api_key: str, model: str, provider: str = 'compatible', *,
     if native:
         for k, v in gemini_hint.items():
             payload.setdefault(k, v)
-        url, headers, payload = gemini_transport.request(base, api_key, payload)
+        url, headers, payload = native.request(base, api_key, payload)
     stream_retried = False
     probe_timeout = LOCAL_PROBE_TIMEOUT if is_local_url(base) else PROBE_TIMEOUT
     use_env_proxy = not is_local_url(base)
@@ -314,7 +314,7 @@ def _probe(base: str, api_key: str, model: str, provider: str = 'compatible', *,
                     truncated_json = False
                     if native:
                         try:
-                            completed_first = gemini_transport.completion(first_parsed)
+                            completed_first = native.completion(first_parsed)
                             first_content = _non_stream_completion_text(completed_first)
                             candidates = first_parsed.get('candidates') if isinstance(first_parsed, dict) else None
                             finish_reason = (
@@ -390,7 +390,7 @@ def _probe(base: str, api_key: str, model: str, provider: str = 'compatible', *,
         return _with_detail(_classify(response.status_code, text[:4000]), status, upstream_code=upstream)
     if native:
         try:
-            completed = gemini_transport.completion(response.json())
+            completed = native.completion(response.json())
         except (ValueError, KeyError, TypeError):
             return _with_detail(_as_type(UpstreamErrorType.UNKNOWN), status)
         content = _non_stream_completion_text(completed)

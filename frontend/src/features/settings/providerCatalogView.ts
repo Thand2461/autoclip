@@ -4,7 +4,7 @@
  */
 import { PROVIDERS, type ProviderKey } from './providers'
 import { dynamicProviderVisibleForLocale, promotionCurrentlyPromoted, promotionDelisted, promotionEligible, promotionPinnedTop, promotionRank } from './sponsorPromoState'
-import { compareRecommended, displayCatalogGroup, qualityFor } from './providerQuality'
+import { compareRecommended, qualityFor } from './providerQuality'
 import { getProvider, listAllProviders, resolveProviderId, type ProviderGroupId, type ProviderPreset } from './providerPresets'
 import { cleanBinding, newConnection, presetKey, endpointProviderReady } from './modelSettingsLogic'
 import type { Connection, ModelSettings } from './modelSettingsApi'
@@ -20,9 +20,11 @@ export const CAPABILITY_FILTERS: CapabilityFilter[] = ['all', 'language', 'asr',
 export const CATALOG_GROUPS: ProviderGroupId[] = ['recommended', 'popular', 'local', 'more']
 
 const LEGACY_IDS = new Set<string>([
-  'dashscope', 'openai', 'infistar', 'api88', 'apimart', 'cometapi', 'novita', 'poyo', 'gemini', 'deepseek',
+  'dashscope', 'openai', 'infistar', 'api88', 'apimart', 'cometapi', 'novita', 'poyo', 'gemini', 'anthropic', 'deepseek',
   'seed', 'kimi', 'glm', 'grok', 'ollama', 'lmstudio',
 ])
+/** The AIs this app is built around, in the order they are shown. Everything else that can write is folded away. */
+export const MAIN_AIS = ['chatgpt_subscription', 'openai', 'anthropic', 'gemini'] as const
 const OPENAI_LIKE = new Set(['openai-completions', 'openai-responses'])
 
 export function catalogProviders(): ProviderPreset[] {
@@ -94,14 +96,14 @@ export function filterCatalog(
 export function groupCatalog(presets: ProviderPreset[]): Record<ProviderGroupId, ProviderPreset[]> {
   const groups: Record<ProviderGroupId, ProviderPreset[]> = { recommended: [], popular: [], local: [], more: [] }
   for (const preset of presets) {
-    let group = displayCatalogGroup(preset)
-    if (group === 'recommended' && !promotionEligible(preset.id)) group = 'popular'
-    groups[group].push(preset)
+    const main = (MAIN_AIS as readonly string[]).includes(preset.id)
+    groups[main ? 'recommended' : connectKind(preset) === 'local_asr' ? 'local' : 'more'].push(preset)
   }
-  groups.recommended.sort((a, b) => {
+  groups.recommended.sort((a, b) => MAIN_AIS.indexOf(a.id as never) - MAIN_AIS.indexOf(b.id as never))
+  groups.more.sort((a, b) => {
     const cmp = compareRecommended(
-      { sponsor: Boolean(a.sponsor) || promotionCurrentlyPromoted(a.id), pinned_top: promotionPinnedTop(a.id), success_tier: a.success_tier, success_rate: qualityFor(a.id)?.success_rate },
-      { sponsor: Boolean(b.sponsor) || promotionCurrentlyPromoted(b.id), pinned_top: promotionPinnedTop(b.id), success_tier: b.success_tier, success_rate: qualityFor(b.id)?.success_rate },
+      { sponsor: (Boolean(a.sponsor) && promotionEligible(a.id)) || promotionCurrentlyPromoted(a.id), pinned_top: promotionPinnedTop(a.id), success_tier: a.success_tier, success_rate: qualityFor(a.id)?.success_rate },
+      { sponsor: (Boolean(b.sponsor) && promotionEligible(b.id)) || promotionCurrentlyPromoted(b.id), pinned_top: promotionPinnedTop(b.id), success_tier: b.success_tier, success_rate: qualityFor(b.id)?.success_rate },
     )
     if (cmp !== 0) return cmp
     const left = promotionRank(a.id)

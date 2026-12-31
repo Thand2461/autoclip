@@ -1,0 +1,48 @@
+name: Folder edit on Windows
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'start-windows.bat'
+      - 'scripts/start_windows.ps1'
+      - 'scripts/windows_tests/folder_edit_smoke.py'
+      - 'backend/services/folder_edit/**'
+      - 'backend/api/v1/folder_edit.py'
+      - 'backend/tests/test_folder_edit.py'
+      - '.github/workflows/folder-edit-windows.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  launcher:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    env:
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020  # v4
+        with:
+          node-version: 22
+      # One step: the runner ends background programs when a step finishes.
+      - name: Start the app with the launcher and let it listen to the bundled sample
+        shell: powershell
+        run: |
+          Start-Process powershell.exe -ArgumentList '-NoProfile','-ExecutionPolicy','Bypass','-File','scripts\start_windows.ps1','-NoBrowser' -RedirectStandardOutput out.log -RedirectStandardError err.log
+          for ($i = 0; $i -lt 900; $i += 5) {
+            Start-Sleep 5
+            try { Invoke-RestMethod http://127.0.0.1:8000/health; $ok = $true; break } catch {}
+          }
+          Get-Content out.log, err.log -Tail 30
+          if (-not $ok) { throw 'The app did not start' }
+          if ((Invoke-WebRequest -UseBasicParsing http://127.0.0.1:8000/).Content -notmatch 'id="root"') { throw 'The page is missing' }
+          .runtime\venv\Scripts\python.exe scripts\windows_tests\folder_edit_smoke.py http://127.0.0.1:8000
+          exit $LASTEXITCODE
+      - name: Edit a video
+        run: .runtime\venv\Scripts\python.exe -m pytest -q backend\tests\test_folder_edit.py
+      - name: Server log
+        if: always()
+        shell: powershell
+        run: Get-Content out.log, err.log -Tail 200

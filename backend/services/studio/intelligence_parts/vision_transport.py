@@ -146,7 +146,8 @@ def vision_call(content, config=None, *, allow_event_list=False, allow_frame_ste
         model = sticky_vision
     initial_model = model
     from backend.core.model_catalog import known_text_only
-    native = intel.gemini_transport.is_official_gemini(config.get('provider', ''), base)
+    from backend.core.native_transport import native_transport
+    native = native_transport(config.get('provider', ''), base)
     is_siwc = config.get('auth_mode') == 'oauth_siwc'
 
     tried_strip_gemini_thinking = False
@@ -185,7 +186,7 @@ def vision_call(content, config=None, *, allow_event_list=False, allow_frame_ste
 
     def request(payload):
         if native:
-            url, native_headers, native_body = intel.gemini_transport.request(base, key, payload)
+            url, native_headers, native_body = native.request(base, key, payload)
             return intel.urllib.request.Request(url, data=json.dumps(native_body).encode(), headers=native_headers)
         return intel.urllib.request.Request(base.rstrip('/') + '/chat/completions', data=json.dumps(payload).encode(), headers=headers)
 
@@ -276,7 +277,7 @@ def vision_call(content, config=None, *, allow_event_list=False, allow_frame_ste
                 opener = no_redirect_open
             with opener(request(body), timeout=timeout) as response:
                 result = read_completion_response(response)
-                return intel.gemini_transport.completion(result) if native else result
+                return native.completion(result) if native else result
 
         def once(body):
             with llm_slot(

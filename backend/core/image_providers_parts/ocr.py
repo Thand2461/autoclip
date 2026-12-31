@@ -6,8 +6,8 @@ from urllib.parse import urlparse
 
 import requests
 
-from backend.core import gemini_transport
 from backend.core.failure_attribution import ModelResponseInvalid, ProviderTransportError
+from backend.core.native_transport import native_transport
 
 from .transport import (
     ImageError,
@@ -200,6 +200,7 @@ def read_image_text(
         current = ip.default_ocr_model(kind, model=model, base_url=base_url, api_key=api_key, http=http)
     if not current:
         raise ImageError(ip._OCR_SKIP)
+    native = native_transport(kind, base_url)
     tried_substitute = False
     replaced = ""
     resp: Any = None
@@ -213,14 +214,14 @@ def read_image_text(
                 json=_dashscope_ocr_body(current, root, data_uri, instruction),
                 timeout=60,
             )
-        elif gemini_transport.is_official_gemini(kind, base_url):
-            url, headers, body = gemini_transport.request(
+        elif native:
+            url, headers, body = native.request(
                 base_url,
                 api_key,
                 _compatible_ocr_body(current, base_url, data_uri, instruction),
             )
             client = ip._session_for(base_url, session)
-            resp = client.post(url, headers=headers, json=body, timeout=60, auth=gemini_transport.native_auth)
+            resp = client.post(url, headers=headers, json=body, timeout=60, auth=native.native_auth)
         else:
             seedream = is_seedream(provider=kind, model=model, base_url=base_url)
             root = seedream_root(base_url) if seedream or kind == "seedream" else openai_root(base_url)
@@ -247,7 +248,6 @@ def read_image_text(
                 current = alt
                 continue
         break
-    native = gemini_transport.is_official_gemini(kind, base_url)
     if native and resp.status_code >= 400:
         from backend.core.llm_retry import studio_code_for
         from backend.core.upstream_errors import classify_upstream_error
@@ -264,11 +264,11 @@ def read_image_text(
     data = ip._raise_for_status(resp)
     if native:
         try:
-            data = gemini_transport.completion(data)
+            data = native.completion(data)
         except (ValueError, KeyError, TypeError):
             raise ip._cover_failure(
                 "封面服务返回格式无效，请检查模型设置后重试",
-                ModelResponseInvalid("GeminiCompletion"),
+                ModelResponseInvalid("NativeCompletion"),
             ) from None
     if saved and current != saved:
         remember_model(catalog, models_base, api_key, saved, current, purpose="ocr")

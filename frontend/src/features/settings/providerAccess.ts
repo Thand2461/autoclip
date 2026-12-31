@@ -55,7 +55,7 @@ const KEY_HINTS: Array<[RegExp, ProviderKey]> = [
   [/^sk-proj-/, 'openai'],
   [/^sk-svcacct-/, 'openai'],
   [/^sk-or-/, 'compatible'],
-  [/^sk-ant-/, 'compatible'],
+  [/^sk-ant-/, 'anthropic'],
 ]
 
 const CONSOLE_COPY = '这是控制台或官网地址，不是模型接口。请改选对应服务商，或用「自定义兼容」填写带 /v1 的接口地址。'

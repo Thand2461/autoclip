@@ -58,15 +58,18 @@ def monotonic_words(segment):
         if not (_number(start) and _number(end) and start < end and isinstance(words, list)):
             return segment
         fixed, last = [], start
-        for word in words:
+        for i, word in enumerate(words):
             a, b = word['start'], word['end']
             if not (_number(a) and _number(b)) or b < a:  # a reversed word is garbage, not jitter
                 return segment
-            a = min(max(a, last), end)
-            b = min(max(b, a), end)
+            # Whisper can stack several words on the sentence end; keep room for the ones still to come,
+            # or one such sentence would discard the word times of the whole file.
+            room = end - MIN_WORD * (len(words) - i - 1)
+            a = max(min(a, room - MIN_WORD), last)
+            b = min(max(b, a), room)
             if b - a < MIN_WORD:
                 b = min(a + MIN_WORD, end)
-            if b <= a:  # no room left at the sentence end: leave it for valid_words to reject
+            if b <= a:  # more words than milliseconds: leave it for valid_words to reject
                 return segment
             fixed.append({**word, 'start': a, 'end': b})
             last = fixed[-1]['end']

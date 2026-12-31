@@ -38,6 +38,7 @@ const PREFIXES: Array<[RegExp, string]> = [
   [/^xai-[A-Za-z0-9\-_]{16,}/, 'grok'],
   [/^sk-proj-[A-Za-z0-9\-_]{16,}/, 'openai'],
   [/^sk-svcacct-[A-Za-z0-9\-_]{16,}/, 'openai'],
+  [/^sk-ant-[A-Za-z0-9\-_]{16,}/, 'anthropic'],
   [/^sk-or-v1-[A-Za-z0-9\-_]{16,}/, 'openrouter'],
 ]
 

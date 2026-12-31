@@ -930,7 +930,8 @@ def test_web_single_kernel_multi_task_queue_executes_sequentially_with_pause_res
             ).status_code
             == 200
         )
-        for _ in range(200):
+        # The worker looks for a finished project every 2 s, so two videos can take 4 s.
+        for _ in range(500):
             counts = client.get("/studio/import-queue").json()["counts"]
             if counts["completed"] == 3:
                 break
