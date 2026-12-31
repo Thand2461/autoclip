@@ -5,7 +5,7 @@ import { Row, Segmented } from '../../ui'
 import type { EditOptions } from './api'
 
 export const DEFAULT_OPTIONS: EditOptions = {
-  target_seconds: 45, style: 'bold', captions: 'auto', headline: true, cut_silence: true, zoom: true,
+  target_seconds: 45, style: 'bold', captions: 'auto', headline: true, cut_silence: true, cut_stumbles: true, pictures: true, zoom: true,
 }
 
 const LENGTHS = [30, 45, 60, 90]
@@ -29,8 +29,8 @@ const OptionRows: React.FC<{ value: EditOptions; onChange: (value: EditOptions) 
         <Segmented size="sm" ariaLabel={t('folder_edit.captions')} value={value.captions} onChange={captions => set({ captions })}
           options={(['auto', 'on', 'off'] as const).map(v => ({ value: v, label: t(`folder_edit.captions_${v}`) }))} />
       </Row>
-      {(['headline', 'cut_silence', 'zoom'] as const).map(key => (
-        <Row key={key} label={t(`folder_edit.${key}`)}>
+      {(['headline', 'pictures', 'cut_stumbles', 'cut_silence', 'zoom'] as const).map(key => (
+        <Row key={key} label={t(`folder_edit.${key}`)} hint={key === 'pictures' || key === 'cut_stumbles' ? t(`folder_edit.${key}_hint`) : undefined}>
           <Switch checked={value[key]} onChange={checked => set({ [key]: checked })} aria-label={t(`folder_edit.${key}`)} />
         </Row>
       ))}

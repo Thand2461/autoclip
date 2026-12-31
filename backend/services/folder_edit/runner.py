@@ -10,7 +10,7 @@ from typing import Any
 
 from backend.core.failure_logging import failure_logger
 
-from . import drive, media, render, script, store
+from . import drive, media, pictures, render, script, store
 from .errors import Cancelled, EditError, reason
 
 logger = failure_logger(__name__)
@@ -62,9 +62,12 @@ def _run(job_id: str, rewrite: bool, note: str) -> None:
         job = store.get(job_id)
         if rewrite or not job["script"]:
             stage("writing")
-            result = script.write(job["clips"], job["options"]["target_seconds"], note)
+            result = script.write(job["clips"], job["options"], note)
             check()
             job = store.update(job_id, script=result)
+        if job["options"].get("pictures") and any(_wants_picture(scene) for scene in job["script"]["scenes"]):
+            problem = pictures.illustrate(job["script"]["scenes"], folder, stage("illustrating"), check)
+            job = store.update(job_id, script={**job["script"], "picture_problem": problem})
         duration = render.render(job, folder, stage("rendering"), check)
         store.update(job_id, status="done", stage="", progress=100, rendered_at=time.time(), duration=duration)
     except Cancelled:
@@ -74,6 +77,23 @@ def _run(job_id: str, rewrite: bool, note: str) -> None:
     except Exception as exc:
         logger.log(logging.ERROR, "Folder edit failed: %s", type(exc).__name__, exc_info=True)
         _finish(job_id, "failed", {"code": "unexpected", "detail": str(exc)[-300:]})
+
+
+def whisper_model() -> str | None:
+    """The Whisper model chosen in settings, or else the most accurate one on this computer. None when another engine listens."""
+    from backend.services.ai_model_settings import load
+    from backend.services.whisper_model_manager import get_model_manager
+    settings = load()
+    chosen = settings.transcription if settings else None
+    if chosen:
+        return chosen.model if chosen.provider == "whisper_local" else None
+    manager = get_model_manager()
+    return next((name for name in ("large-v3", "large-v3-turbo", "medium", "small", "base", "tiny") if manager.get_local_model_path(name)), None)
+
+
+def _wants_picture(scene: dict[str, Any]) -> bool:
+    picture = scene.get("picture")
+    return bool(picture and not picture.get("file") and not picture.get("tried"))
 
 
 def _finish(job_id: str, status: str, error: dict | None) -> None:
@@ -139,7 +159,7 @@ def _listen(job_id: str, folder: Path, report, check) -> None:
         if not srt.is_file():
             srt = folder / "work" / f"{clip['id']}.srt"
             try:
-                srt = Path(generate_subtitle_for_video(wav, output_path=srt))
+                srt = Path(generate_subtitle_for_video(wav, output_path=srt, model=whisper_model()))
             except Exception as exc:
                 raise EditError("listen_failed", reason(exc)) from exc
         clip["lines"] = media.read_lines(srt, media.loudness(wav), clip["duration"])

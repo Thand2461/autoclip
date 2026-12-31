@@ -9,7 +9,9 @@ Bấm đúp `start-windows.bat`. Lần đầu app tải Python, các gói cần 
 Trong **Cài đặt**, chọn hai model:
 
 - **Model ngôn ngữ** để viết kịch bản.
-- **Model nhận giọng nói** để nghe clip: chạy trên máy (Whisper, SenseVoice) hoặc dùng dịch vụ cloud.
+- **Model nhận giọng nói** để nghe clip: chạy trên máy (Whisper, SenseVoice) hoặc dùng dịch vụ cloud. Với tiếng Việt nên dùng Whisper `large-v3-turbo` (khoảng 1,6 GB); các bản `tiny`, `base`, `small` chép sai nhiều.
+
+**Kho hình** nằm ngay trên trang Dựng tự động. Có khóa miễn phí của [Pexels](https://www.pexels.com/api/) thì app tìm cả video dọc lẫn ảnh. Không có khóa, app chỉ tìm ảnh thuộc phạm vi công cộng ở Openverse, và Openverse giới hạn 10 lượt tìm mỗi ngày cho người dùng không đăng ký.
 
 ## Các bước
 
@@ -18,6 +20,8 @@ Trong **Cài đặt**, chọn hai model:
 | Lọc | Bỏ tệp không phải video, clip không có tiếng, clip trùng; nhận ra clip đã có sẵn phụ đề | `runner.py` |
 | Nghe | Chép lời bằng model đã chọn, hoặc dùng tệp `.srt` cùng tên; chia thành câu ngắn, bỏ câu chép sai điển hình | `media.py` |
 | Viết | Model ngôn ngữ chọn và sắp xếp các câu có thật; câu không tồn tại bị loại | `script.py` |
+| Nói vấp | Bỏ "ờm", cụm từ nói lặp và đoạn model ngôn ngữ chỉ ra; cần thời gian từng từ, nên chỉ có với Whisper hoặc SenseVoice chạy trên máy | `stumbles.py` |
+| Tìm hình | Model ngôn ngữ nêu câu cần hình và từ khóa, app tìm rồi nhờ model chọn hình khớp hoặc bỏ qua; thiếu hình thì vẫn dựng tiếp | `pictures.py` |
 | Dựng | Cắt lặng, đặt chữ lớn sau người, phụ đề theo từng từ, nhạc nền tự nhỏ khi có lời | `render.py` |
 
 Kết quả từng bước được giữ lại trong `<data>/folder-edits/<id>/`, nên khi thử lại app làm tiếp từ chỗ dừng.
@@ -26,5 +30,7 @@ Bộ dựng dùng một luồng việc duy nhất: các video xếp hàng, mỗi
 ## Giới hạn
 
 - Link Drive phải để công khai; thư mục con không được đọc; tối đa 60 tệp.
-- Chưa tự tìm hình trên mạng và chưa học kiểu dựng từ video mẫu.
-- Điểm cắt bám theo câu do model nhận giọng nói trả về; câu nói vấp nằm giữa một câu vẫn có thể còn.
+- Chưa học kiểu dựng từ video mẫu.
+- Kho hình không có ảnh sản phẩm của riêng bạn. App được dặn không tìm hình cho sản phẩm; hãy dùng nút tải tệp lên.
+- Model chọn hình dựa trên tên và mô tả, không nhìn vào hình.
+- Whisper thường tự bỏ qua tiếng "ờ" khi chép lời, nên những tiếng đó có thể vẫn còn trong video.

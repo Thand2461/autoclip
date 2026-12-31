@@ -7,7 +7,8 @@
 .fe-field { margin-top: 16px; }
 .fe-music { display: flex; align-items: center; gap: 10px; }
 .fe-music input[type="file"] { display: none; }
-.fe-music span { font-size: 12.5px; color: var(--ac-sub); max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fe-music .ac-input { width: 200px; }
+.fe-music span { flex-shrink: 0; font-size: 12.5px; color: var(--ac-sub); max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fe-actions { margin-top: 24px; }
 .fe-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 24px; }
 .fe-item { padding: 0; text-align: left; font-family: inherit; cursor: pointer; overflow: hidden; border: 1px solid var(--ac-line); border-radius: 16px; background: var(--ac-card); color: var(--ac-ink); }
@@ -28,6 +29,17 @@
 .fe-scene-fields { display: grid; grid-template-columns: minmax(0, 1fr) 92px 92px; gap: 10px; }
 .fe-scene-fields span { display: block; margin-bottom: 4px; font-size: 12px; color: var(--ac-muted); }
 .fe-caption { margin-top: 8px; }
+.fe-cut { display: flex; align-items: center; gap: 8px; margin: 4px 0 0; font-size: 12.5px; color: var(--ac-sub); }
+.fe-picture { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 14px; margin-top: 14px; }
+.fe-picture-thumb { display: block; width: 64px; aspect-ratio: 9 / 16; object-fit: cover; border-radius: 8px; background: var(--ac-thumb); }
+.fe-picture-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; }
+.fe-picture-actions input[type="file"] { display: none; }
+.fe-credit { margin: 8px 0 0; font-size: 12px; color: var(--ac-sub); }
+.fe-credit a { color: var(--ac-accent); }
+.fe-found { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 8px; margin-top: 12px; }
+.fe-found button { position: relative; padding: 0; border: 1px solid var(--ac-line); border-radius: 8px; overflow: hidden; cursor: pointer; background: var(--ac-thumb); }
+.fe-found img { display: block; width: 100%; aspect-ratio: 3 / 4; object-fit: cover; }
+.fe-found span { position: absolute; right: 6px; bottom: 4px; font-size: 11px; color: #fff; text-shadow: 0 0 3px #1A1A19; }
 .fe-clips { margin: 0; padding: 0; list-style: none; }
 .fe-clips li { display: flex; justify-content: space-between; gap: 16px; padding: 10px 0; border-bottom: 1px solid var(--ac-line); font-size: 13px; color: var(--ac-ink); }
 .fe-clips li span:last-child { color: var(--ac-muted); white-space: nowrap; }

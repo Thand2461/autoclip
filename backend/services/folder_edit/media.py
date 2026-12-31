@@ -111,9 +111,54 @@ def _unreliable(text: str, seconds: float) -> bool:
     return bool(_INVENTED.search(text)) or (len(words) >= 24 and len(set(words)) / len(words) < 0.3) or (seconds > 4 and len(text) / seconds < 2)
 
 
+# Words that usually open a new clause when the transcript has no punctuation.
+_CLAUSE = {
+    "thì", "và", "mà", "nhưng", "như", "vì", "nên", "để", "chứ", "còn", "hoặc", "khi", "nếu",
+    "đấy", "đây", "sau", "thứ", "ngoài", "ví", "bác", "các", "bên", "nó", "về", "với",
+}
+
+
+def _clauses(group: list[dict[str, Any]]) -> list[list[dict[str, Any]]]:
+    """Split a long run of words at its pauses and at words that open a clause."""
+    pieces = []
+    while len(group) > MAX_LINE_WORDS:
+        def score(i: int, group: list[dict[str, Any]] = group) -> float:
+            pause = group[i]["start"] - group[i - 1]["end"]
+            return pause * 4 + (0.6 if group[i]["text"].lower().strip(",.") in _CLAUSE else 0) - abs(i - 9) * 0.06
+        at = max(range(4, min(MAX_LINE_WORDS, len(group) - 3) + 1), key=score)
+        pieces.append(group[:at])
+        group = group[at:]
+    return [*pieces, group] if group else pieces
+
+
+def _timed_lines(segments: list[dict[str, Any]], duration: float) -> list[dict[str, Any]]:
+    """Short lines from real word times: split at punctuation, a pause or a new sentence, then long ones by clause."""
+    words = [{"start": round(w["start"], 3), "end": round(min(duration, w["end"]), 3), "text": w["text"].strip(), "first": i == 0}
+             for segment in segments if not _unreliable(segment["text"], segment["end"] - segment["start"])
+             for i, w in enumerate(segment["words"]) if w["start"] < duration]
+    groups: list[list[dict[str, Any]]] = [[]]
+    for i, word in enumerate(words):
+        if word.pop("first") and word["text"][0].isupper() and len(groups[-1]) >= 2:
+            groups.append([])
+        groups[-1].append(word)
+        mark = word["text"][-1]
+        if mark in ".!?…" or (mark in ",;:" and len(groups[-1]) >= 4) or (i + 1 < len(words) and words[i + 1]["start"] - word["end"] > 0.6):
+            groups.append([])
+    lines = []
+    for group in groups:
+        for piece in _clauses(group):
+            if piece[-1]["end"] - piece[0]["start"] >= 0.2:
+                lines.append({"start": piece[0]["start"], "end": piece[-1]["end"], "text": " ".join(w["text"] for w in piece), "words": piece})
+    return lines
+
+
 def read_lines(srt: Path, levels: list[float], duration: float) -> list[dict[str, Any]]:
-    """Transcript as short lines. Long cues are split at punctuation or every few words, and each
-    inner boundary moves to a quiet moment, whatever speech engine produced the file."""
+    """Transcript as short lines. With word times from the speech model the lines follow them. Otherwise long
+    cues are split at punctuation or every few words, and each inner boundary moves to a quiet moment."""
+    from backend.utils.word_timing import load_word_timing
+    segments = load_word_timing(srt)
+    if segments:
+        return _timed_lines(segments, duration)
     lines: list[dict[str, Any]] = []
     for cue in pysrt.open(str(srt), encoding="utf-8-sig"):
         text = re.sub(r"<[^>]+>|\s+", " ", cue.text).strip()

@@ -3,21 +3,14 @@ import { useNavigate, useParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { t } from '../i18n'
 import { Btn, Icon, ProgressLine, Row, Section, StatusDot } from '../ui'
-import { acToast } from '../ui/toast'
 import OptionRows, { DEFAULT_OPTIONS } from '../features/folderEdit/OptionRows'
 import ScriptEditor from '../features/folderEdit/ScriptEditor'
 import {
-  errorCode, folderEditApi, isActive,
+  errorText, folderEditApi, isActive, showError,
   type EditJob, type EditOptions, type EditScene, type EditSummary, type Readiness,
 } from '../features/folderEdit/api'
 import './FolderEditPage.css'
 
-const ERRORS = [
-  'drive_link_invalid', 'drive_unreachable', 'drive_not_public', 'drive_empty', 'no_usable_clip', 'listen_failed',
-  'no_model', 'no_speech', 'too_long', 'model_failed', 'script_invalid', 'interrupted', 'choose_source',
-]
-const errorText = (code: string) => t(`folder_edit.error.${ERRORS.includes(code) ? code : 'unexpected'}`)
-const showError = (error: unknown) => acToast.error(errorText(errorCode(error)))
 const jobName = (job: EditSummary) => job.name || `${t('folder_edit.untitled')} ${new Date(job.created_at * 1000).toLocaleString()}`
 
 const JobStatus: React.FC<{ job: EditSummary }> = ({ job }) => {
@@ -50,6 +43,7 @@ const NewEdit: React.FC = () => {
   const [music, setMusic] = useState<File | null>(null)
   const [note, setNote] = useState('')
   const [options, setOptions] = useState<EditOptions>(DEFAULT_OPTIONS)
+  const [pictureKey, setPictureKey] = useState('')
   const [over, setOver] = useState(false)
   const [upload, setUpload] = useState<number | null>(null)
 
@@ -64,6 +58,13 @@ const NewEdit: React.FC = () => {
     if (!list?.length) return
     setFiles(Array.from(list))
     setLink('')
+  }
+  const saveKey = async () => {
+    try {
+      const { pictures } = await folderEditApi.savePictureKey(pictureKey.trim())
+      setReady(value => value && { ...value, pictures })
+      setPictureKey('')
+    } catch (error) { showError(error) }
   }
   const start = async () => {
     const form = new FormData()
@@ -96,6 +97,11 @@ const NewEdit: React.FC = () => {
           <Btn size="sm" onClick={() => navigate('/settings?section=speech')}>{t('folder_edit.open_settings')}</Btn></p>
       )}
 
+      {ready?.weak_model && (
+        <p className="ac-note ac-note--warn">{t('folder_edit.weak_listening', { model: ready.weak_model })}{' '}
+          <Btn size="sm" onClick={() => navigate('/settings?section=speech')}>{t('folder_edit.open_settings')}</Btn></p>
+      )}
+
       <div className="fe-field">
         <div className="fe-drop" data-over={over}
           onDragOver={event => { event.preventDefault(); setOver(true) }}
@@ -117,6 +123,20 @@ const NewEdit: React.FC = () => {
 
       <div className="fe-field">
         <OptionRows value={options} onChange={setOptions} />
+        {options.pictures && ready && (
+          <Row label={t('folder_edit.picture_source')} hint={t('folder_edit.picture_source_hint')}>
+            <div className="fe-music">
+              <span>{ready.pictures === 'pexels' ? 'Pexels' : 'Openverse'}</span>
+              {ready.pictures === 'pexels'
+                ? <Btn size="sm" variant="text" onClick={saveKey}>{t('删除')}</Btn>
+                : <>
+                  <input className="ac-input" type="password" autoComplete="off" maxLength={200} placeholder={t('folder_edit.picture_key')}
+                    aria-label={t('folder_edit.picture_key')} value={pictureKey} onChange={event => setPictureKey(event.target.value)} />
+                  <Btn size="sm" disabled={!pictureKey.trim()} onClick={saveKey}>{t('保存')}</Btn>
+                </>}
+            </div>
+          </Row>
+        )}
         <Row label={t('folder_edit.music')}>
           <div className="fe-music">
             {music && <span>{music.name}</span>}
@@ -228,6 +248,9 @@ const EditResult: React.FC<{ id: string }> = ({ id }) => {
         <div>
           {job.script && scenes.length > 0 && (
             <Section title={t('folder_edit.script')} count={scenes.length} description={job.script.idea || t('folder_edit.script_hint')}>
+              {job.script.picture_problem && scenes.some(scene => scene.picture && !scene.picture.file) && (
+                <p className="ac-note ac-note--warn">{errorText(job.script.picture_problem)}</p>
+              )}
               <ScriptEditor job={job} scenes={scenes} onChange={setScenes} disabled={busy} />
               <p className="ac-hint">{t('folder_edit.script_hint')} {t('folder_edit.written_by', { model: job.script.model })}</p>
               <OptionRows value={options} onChange={setOptions} showLength={false} />

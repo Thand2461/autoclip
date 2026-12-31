@@ -16,7 +16,7 @@ from backend.services import video_encoder
 from backend.services.studio import subject_matte
 from backend.utils.ffmpeg_utils import get_ffmpeg_path
 
-from . import media
+from . import media, stumbles
 
 W, H, FPS = 1080, 1920, 30
 FONTS = Path(__file__).resolve().parents[2] / "assets" / "fonts"
@@ -63,7 +63,8 @@ def remap(parts: list[tuple[float, float]], at: float) -> float:
     return done
 
 
-def caption_ass(captions: list[dict[str, Any]], parts: list[tuple[float, float]], style: str) -> str:
+def caption_ass(captions: list[dict[str, Any]], parts: list[tuple[float, float]], style: str, window: tuple[float, float] | None = None) -> str:
+    """``window`` limits the captions to that part of the scene."""
     look = STYLES[style]
     border = 3 if look["box"] else 1
     header = (f"Style: C,Montserrat ExtraBold,{look['size']},{look['caption']},{look['caption']},&H00151210,&H80000000,0,0,0,0,"
@@ -81,6 +82,15 @@ def caption_ass(captions: list[dict[str, Any]], parts: list[tuple[float, float]]
         for weight in weights:
             times.append((at, at + weight * scale))
             at += weight * scale
+        if len(cue.get("words") or []) == len(words):  # the speech model's own times
+            starts = [remap(parts, word[0]) for word in cue["words"]]
+            times = list(itertools.pairwise([*starts, max(end, starts[-1])]))
+        if window:
+            times = [(max(a, window[0]), min(b, window[1])) for a, b in times]
+            kept = [i for i, (a, b) in enumerate(times) if b - a > 0.02]
+            if not kept:
+                continue
+            words, times = words[kept[0]:kept[-1] + 1], times[kept[0]:kept[-1] + 1]
         count = max(1, round(len(words) / WORDS_PER_CAPTION))
         edges = [round(i * len(words) / count) for i in range(count + 1)]
         for low, high in itertools.pairwise(edges):
@@ -157,10 +167,16 @@ def _encode(build: Callable[[str], list[Any]], cwd: Path) -> None:
 
 
 def render_scene(index: int, scene: dict[str, Any], clip: dict[str, Any], levels: list[float], options: dict[str, Any], work: Path) -> Path:
+    captions = scene["captions"]
+    cuts = [cut for caption in captions for cut in caption.get("cuts") or []]
+    if cuts and not options.get("cut_stumbles", True):
+        captions = [{**c, "text": c.get("full") or c["text"], "words": None} if c.get("cuts") else c for c in captions]
+        cuts = []
     duration = clip["duration"]
     start = media.quietest(levels, scene["start"], 0.12)
     end = min(duration, media.quietest(levels, scene["end"], 0.12))
     parts = media.spoken_parts(levels, start, end) if options.get("cut_silence", True) else [(start, end)]
+    parts = stumbles.subtract(parts, cuts) or parts
     parts = [(a, a + max(1, round((b - a) * FPS)) / FPS) for a, b in parts]
     length = sum(b - a for a, b in parts)
     origin = max(0.0, start - 1.0)
@@ -183,6 +199,25 @@ def render_scene(index: int, scene: dict[str, Any], clip: dict[str, Any], levels
     show_captions = options["captions"] == "on" or (options["captions"] == "auto" and not clip.get("burned_captions"))
     headline = _plain(scene.get("headline") or "").upper() if options.get("headline", True) else ""
     inputs, graph, last = ["-i", base.name], [], "0:v"
+    window = None
+    picture = scene.get("picture") if options.get("pictures", True) else None
+    path = work.parent / "pictures" / picture["file"] if picture and picture.get("file") else None
+    if path and path.is_file():
+        window = (remap(parts, picture["start"]), remap(parts, picture["end"]))
+        if window[1] - window[0] < 0.5:
+            window = None
+    if window:
+        frames = max(1, round((window[1] - window[0]) * FPS))
+        if path.suffix == ".mp4":
+            inputs += ["-stream_loop", -1, "-t", f"{frames / FPS:.4f}", "-i", path]
+            move = f"fps={FPS}"
+        else:
+            inputs += ["-loop", 1, "-framerate", FPS, "-t", f"{frames / FPS:.4f}", "-i", path]
+            move = f"zoompan=z='1+0.08*on/{frames}':x='(iw-iw/zoom)/2':y='(ih-ih/zoom)/2':d=1:s={W}x{H}:fps={FPS}"
+        shown = f"enable='between(t,{window[0]:.4f},{window[1] - 0.5 / FPS:.4f})'"
+        graph.append(f"[1:v]{move},setsar=1,format=yuv420p,setpts=PTS-STARTPTS+{window[0]:.4f}/TB[pic];"
+                     f"[0:v][pic]overlay=eof_action=pass:{shown},format=yuv420p[p]")
+        last = "p"
     if headline:
         matte = subject_matte.generate_scene_matte(base, start=0, duration=length, picture_filter="[0:v]null[pic]", picture_label="pic", dest=work / f"matte{index}.mp4")
         size, width, height = headline_size(headline)
@@ -191,14 +226,19 @@ def render_scene(index: int, scene: dict[str, Any], clip: dict[str, Any], levels
         ascent, descent = ImageFont.truetype(str(FONTS / HEADLINE_FONT), size).getmetrics()
         (work / f"head{index}.ass").write_text(headline_ass(headline, style, y, ascent + descent, length), encoding="utf-8")
         if behind:
+            mask = inputs.count("-i")
             inputs += ["-i", matte.name]
-            graph += [f"[0:v]split[under][person];[1:v]scale={W}:{H},format=gray[mask];[person][mask]alphamerge[front]",
-                      f"[under]ass=head{index}.ass:fontsdir=fonts[text];[text][front]overlay=shortest=1,format=yuv420p[h]"]
+            # The person returns to the front only while no picture covers them.
+            visible = f":enable='not(between(t,{window[0]:.4f},{window[1] - 0.5 / FPS:.4f}))'" if window else ""
+            graph += [f"[{last}]split[under][person];[{mask}:v]scale={W}:{H},format=gray[mask];[person][mask]alphamerge[front]",
+                      f"[under]ass=head{index}.ass:fontsdir=fonts[text];[text][front]overlay=shortest=1{visible},format=yuv420p[h]"]
         else:
-            graph.append(f"[0:v]ass=head{index}.ass:fontsdir=fonts[h]")
+            graph.append(f"[{last}]ass=head{index}.ass:fontsdir=fonts[h]")
         last = "h"
-    if show_captions:
-        (work / f"cap{index}.ass").write_text(caption_ass(scene["captions"], parts, style), encoding="utf-8")
+    # A picture hides captions that are part of the clip, so it brings its own.
+    if show_captions or (window and options["captions"] == "auto"):
+        text = caption_ass(captions, parts, style, None if show_captions else window)
+        (work / f"cap{index}.ass").write_text(text, encoding="utf-8")
         graph.append(f"[{last}]ass=cap{index}.ass:fontsdir=fonts[c]")
         last = "c"
     if not graph:

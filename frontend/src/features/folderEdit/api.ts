@@ -1,5 +1,7 @@
 import axios from 'axios'
+import { t } from '../../i18n'
 import { apiTokenHeaders } from '../../services/apiToken'
+import { acToast } from '../../ui/toast'
 import { buildApiUrl } from '../../utils/apiConfig'
 
 export interface EditOptions {
@@ -8,15 +10,38 @@ export interface EditOptions {
   captions: 'auto' | 'on' | 'off'
   headline: boolean
   cut_silence: boolean
+  cut_stumbles: boolean
+  pictures: boolean
   zoom: boolean
 }
+export interface EditCaption {
+  start: number
+  end: number
+  text: string
+  full?: string | null
+  words?: [number, number][] | null
+  cuts?: { start: number; end: number; text: string }[] | null
+}
+export interface ScenePicture {
+  start: number
+  end: number
+  query: string
+  file?: string | null
+  kind?: string | null
+  credit?: string | null
+  link?: string | null
+  tried?: boolean
+}
+export interface PictureCandidate { id: string; kind: 'image' | 'video'; title: string; thumb: string; credit: string; link: string }
+type PictureFile = Pick<ScenePicture, 'file' | 'kind' | 'credit' | 'link'>
 export interface EditScene {
   id: string
   clip: string
   start: number
   end: number
   headline: string
-  captions: { start: number; end: number; text: string }[]
+  captions: EditCaption[]
+  picture?: ScenePicture | null
 }
 export interface EditSummary {
   id: string
@@ -33,9 +58,9 @@ export interface EditJob extends EditSummary {
   options: EditOptions
   note?: string
   clips: { id: string; name: string; duration: number; skipped: string | null; lines: unknown[] | null }[]
-  script: { title: string; idea: string; model: string; scenes: EditScene[] } | null
+  script: { title: string; idea: string; model: string; picture_problem?: string; scenes: EditScene[] } | null
 }
-export interface Readiness { writer: string | null; listening: boolean }
+export interface Readiness { writer: string | null; listening: boolean; weak_model: string | null; pictures: 'pexels' | 'openverse' }
 
 const url = (path = '') => buildApiUrl(`/folder-edits${path}`)
 const headers = () => ({ headers: apiTokenHeaders() })
@@ -55,10 +80,27 @@ export const folderEditApi = {
     (await axios.post<EditJob>(url(`/${id}/rewrite`), body, headers())).data,
   cancel: async (id: string) => { await axios.post(url(`/${id}/cancel`), {}, headers()) },
   remove: async (id: string) => { await axios.delete(url(`/${id}`), headers()) },
+  savePictureKey: async (key: string) => (await axios.put<Pick<Readiness, 'pictures'>>(url('/picture-source'), { key }, headers())).data,
+  searchPictures: async (q: string) => (await axios.get<PictureCandidate[]>(url('/picture-search'), { ...headers(), params: { q } })).data,
+  choosePicture: async (id: string, candidate: string) => (await axios.post<PictureFile>(url(`/${id}/pictures`), { id: candidate }, headers())).data,
+  uploadPicture: async (id: string, file: File) => {
+    const form = new FormData()
+    form.append('file', file)
+    return (await axios.post<PictureFile>(url(`/${id}/pictures/upload`), form, headers())).data
+  },
+  pictureUrl: (id: string, file: string) => url(`/${id}/pictures/${file}`),
   videoUrl: (job: EditSummary) => url(`/${job.id}/video?v=${job.rendered_at ?? 0}`),
   downloadUrl: (job: EditSummary) => url(`/${job.id}/video?download=true`),
   posterUrl: (job: EditSummary) => url(`/${job.id}/poster?v=${job.rendered_at ?? 0}`),
 }
+
+const ERRORS = [
+  'drive_link_invalid', 'drive_unreachable', 'drive_not_public', 'drive_empty', 'no_usable_clip', 'listen_failed',
+  'no_model', 'no_speech', 'too_long', 'model_failed', 'script_invalid', 'interrupted', 'choose_source',
+  'picture_key_invalid', 'picture_limit', 'picture_unreachable', 'picture_unusable', 'picture_expired',
+]
+export const errorText = (code: string) => t(`folder_edit.error.${ERRORS.includes(code) ? code : 'unexpected'}`)
+export const showError = (error: unknown) => { acToast.error(errorText(errorCode(error))) }
 
 /** Code of a failure the page has its own sentence for. */
 export function errorCode(error: unknown): string {

@@ -3,14 +3,15 @@ from __future__ import annotations
 
 import asyncio
 import json
+import uuid
 from pathlib import Path
 from typing import Literal
 
-from fastapi import APIRouter, File, Form, HTTPException, UploadFile
+from fastapi import APIRouter, File, Form, HTTPException, Query, UploadFile
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field, ValidationError, model_validator
 
-from backend.services.folder_edit import drive, runner, script, store
+from backend.services.folder_edit import drive, pictures, runner, script, store
 from backend.services.folder_edit.errors import EditError
 
 router = APIRouter(prefix="/folder-edits")
@@ -23,13 +24,35 @@ class Options(BaseModel):
     captions: Literal["auto", "on", "off"] = "auto"
     headline: bool = True
     cut_silence: bool = True
+    cut_stumbles: bool = True
+    pictures: bool = True
     zoom: bool = True
+
+
+class Cut(BaseModel):
+    start: float = Field(ge=0)
+    end: float = Field(ge=0)
+    text: str = Field(max_length=300)
 
 
 class Caption(BaseModel):
     start: float = Field(ge=0)
     end: float = Field(ge=0)
     text: str = Field(max_length=300)
+    full: str | None = Field(default=None, max_length=300)
+    words: list[tuple[float, float]] | None = Field(default=None, max_length=100)
+    cuts: list[Cut] | None = Field(default=None, max_length=50)
+
+
+class Picture(BaseModel):
+    start: float = Field(ge=0)
+    end: float = Field(ge=0)
+    query: str = Field(default="", max_length=80)
+    file: str | None = Field(default=None, pattern=pictures.FILE.pattern)
+    kind: str | None = Field(default=None, max_length=10)
+    credit: str | None = Field(default=None, max_length=300)
+    link: str | None = Field(default=None, max_length=1000)
+    tried: bool = False
 
 
 class Scene(BaseModel):
@@ -39,12 +62,21 @@ class Scene(BaseModel):
     end: float
     headline: str = Field(default="", max_length=40)
     captions: list[Caption] = Field(max_length=200)
+    picture: Picture | None = None
 
     @model_validator(mode="after")
     def _ordered(self):
         if self.end - self.start < 0.3:
             raise ValueError("scene is too short")
         return self
+
+
+class PictureKey(BaseModel):
+    key: str = Field(default="", max_length=200)
+
+
+class PictureChoice(BaseModel):
+    id: str = Field(max_length=20)
 
 
 class RenderRequest(BaseModel):
@@ -86,7 +118,28 @@ def readiness():
         listening = True
     else:
         listening = whisper_runtime.is_installed() or sensevoice_runtime.status().get("status") == "ready"
-    return {"writer": script.model_name(), "listening": listening}
+    model = runner.whisper_model()
+    return {"writer": script.model_name(), "listening": listening,
+            # Small Whisper models get many Vietnamese words wrong, and the script is built from those words.
+            "weak_model": model if listening and model in ("tiny", "base", "small") else None, "pictures": pictures.source()}
+
+
+@router.put("/picture-source")
+def picture_source(body: PictureKey):
+    """Use Pexels with this key, or the free source when it is empty."""
+    try:
+        pictures.save_key(body.key.strip())
+    except EditError as exc:
+        raise HTTPException(422, {"code": exc.code}) from None
+    return {"pictures": pictures.source()}
+
+
+@router.get("/picture-search")
+def picture_search(q: str = Query(min_length=1, max_length=80)):
+    try:
+        return pictures.search(q)
+    except EditError as exc:
+        raise HTTPException(502, {"code": exc.code}) from None
 
 
 @router.get("")
@@ -211,3 +264,35 @@ def video(job_id: str, download: bool = False):
 @router.get("/{job_id}/poster")
 def poster(job_id: str):
     return _file(job_id, "poster.jpg", "image/jpeg")
+
+
+@router.post("/{job_id}/pictures")
+def choose_picture(job_id: str, body: PictureChoice):
+    """Download a search result into this edit. The caller puts it into a scene and renders."""
+    _idle(job_id)
+    try:
+        return pictures.fetch(body.id, store.directory(job_id))
+    except EditError as exc:
+        raise HTTPException(422, {"code": exc.code}) from None
+
+
+@router.post("/{job_id}/pictures/upload")
+async def upload_picture(job_id: str, file: UploadFile = File()):
+    _idle(job_id)
+    folder = store.directory(job_id)
+    (folder / "work").mkdir(exist_ok=True)
+    raw = folder / "work" / f"picture-{uuid.uuid4().hex[:12]}"
+    try:
+        await _save(file, raw)
+        return {**await asyncio.to_thread(pictures.add, raw, folder, whole=True), "credit": None, "link": None}
+    except EditError as exc:
+        raise HTTPException(422, {"code": exc.code}) from None
+    finally:
+        raw.unlink(missing_ok=True)
+
+
+@router.get("/{job_id}/pictures/{name}")
+def picture_thumb(job_id: str, name: str):
+    if not pictures.FILE.match(name):
+        raise HTTPException(404, "file not found")
+    return _file(job_id, f"pictures/{name.split('.')[0]}.thumb.jpg", "image/jpeg")

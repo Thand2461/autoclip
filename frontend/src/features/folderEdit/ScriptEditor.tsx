@@ -1,6 +1,7 @@
 import React from 'react'
 import { t } from '../../i18n'
 import { Btn } from '../../ui'
+import PictureField from './PictureField'
 import type { EditJob, EditScene } from './api'
 
 const ScriptEditor: React.FC<{ job: EditJob; scenes: EditScene[]; onChange: (scenes: EditScene[]) => void; disabled: boolean }> = ({ job, scenes, onChange, disabled }) => {
@@ -46,9 +47,18 @@ const ScriptEditor: React.FC<{ job: EditJob; scenes: EditScene[]; onChange: (sce
               {number('end')}
             </div>
             {scene.captions.map((caption, i) => (
-              <input key={i} className="ac-input fe-caption" maxLength={300} value={caption.text} disabled={disabled} aria-label={t('folder_edit.captions')}
+              <React.Fragment key={i}>
+              <input className="ac-input fe-caption" maxLength={300} value={caption.text} disabled={disabled} aria-label={t('folder_edit.captions')}
                 onChange={event => patch(index, { captions: scene.captions.map((c, k) => (k === i ? { ...c, text: event.target.value } : c)) })} />
+              {!!caption.cuts?.length && (
+                <p className="fe-cut">{t('folder_edit.removed', { text: caption.cuts.map(cut => `“${cut.text}”`).join(', ') })}
+                  <Btn variant="text" size="sm" disabled={disabled} onClick={() => patch(index, {
+                    captions: scene.captions.map((c, k) => (k === i ? { ...c, text: c.full || c.text, words: null, cuts: null } : c)),
+                  })}>{t('folder_edit.keep')}</Btn></p>
+              )}
+              </React.Fragment>
             ))}
+            <PictureField jobId={job.id} scene={scene} disabled={disabled} onChange={picture => patch(index, { picture })} />
           </li>
         )
       })}

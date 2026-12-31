@@ -32,10 +32,11 @@ state = poll("whisper runtime", lambda: get("/whisper/runtime-status"), lambda s
 assert state["status"] == "installed", state
 requests.post(BASE + "/whisper-models/download", json={"model": "base"}, timeout=60).raise_for_status()
 poll("model", lambda: requests.get(BASE + "/whisper-models/base/status", timeout=60).text, lambda s: '"downloading"' not in s, 600)
-assert get("/folder-edits/readiness") == {"writer": None, "listening": True}
+assert get("/folder-edits/readiness") == {"writer": None, "listening": True, "weak_model": "base", "pictures": "openverse"}
 with SAMPLE.open("rb") as sample:
     job = requests.post(BASE + "/folder-edits", files=[("files", ("sample.mp4", sample))], timeout=300).json()
 job = poll("job", lambda: get(f"/folder-edits/{job['id']}"), lambda j: j["status"] in ("done", "failed"), 900)
 print([line["text"] for line in job["clips"][0]["lines"] or []][:5])
 assert job["error"] == {"code": "no_model", "detail": ""}, job["error"]
 assert job["clips"][0]["lines"], "nothing was transcribed"
+assert all(line["words"] for line in job["clips"][0]["lines"]), "word times are missing"

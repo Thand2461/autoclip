@@ -1,4 +1,5 @@
 """Folder edit: line splitting, script building, Drive listing, the API and one real render."""
+import io
 import itertools
 import json
 import math
@@ -10,10 +11,21 @@ from array import array
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from PIL import Image
 
 from backend.api.v1.folder_edit import router
-from backend.services.folder_edit import drive, media, render, runner, script, store
+from backend.services.folder_edit import (
+    drive,
+    media,
+    pictures,
+    render,
+    runner,
+    script,
+    store,
+    stumbles,
+)
 from backend.services.folder_edit.errors import EditError
+from backend.utils.word_timing import write_word_timing
 
 
 @pytest.fixture
@@ -134,6 +146,145 @@ def test_api_rejects_bad_requests(client, monkeypatch):
     assert client.delete(f"/folder-edits/{job['id']}").status_code == 409
     store.fail_interrupted()
     assert store.get(job["id"])["error"]["code"] == "interrupted"
+
+
+def _words(text, start=0.0, step=0.3):
+    return [{"start": round(start + i * step, 3), "end": round(start + i * step + 0.25, 3), "text": w} for i, w in enumerate(text.split())]
+
+
+@pytest.mark.parametrize(("text", "kept"), [
+    ("ờ, giá này ờm rẻ", "giá này rẻ"),
+    ("bên em sẽ bên em sẽ bảo hành", "bên em sẽ bảo hành"),
+    ("mà không bao, mà không bao giờ gỉ", "mà không bao giờ gỉ"),
+    ("rất rất đẹp, xinh xinh", "rất rất đẹp, xinh xinh"),
+    ("cỡ ba mươi ba mươi hoặc 30 60 30 60", "cỡ ba mươi ba mươi hoặc 30 60 30 60"),
+    ("à đúng, ừ nhé", "à đúng, ừ nhé"),
+    ("em không thể nào mà mà mà làm một kích thước để để lại", "em không thể nào mà làm một kích thước để lại"),
+])
+def test_only_hesitations_and_repeated_starts_are_cut(text, kept):
+    words = text.split()
+    cut = stumbles.automatic(words)
+    assert " ".join(w for i, w in enumerate(words) if i not in cut) == kept
+
+
+def test_word_times_from_the_speech_model_drive_lines_cuts_and_captions(tmp_path):
+    words = _words("Nhà tắm thì là mà chật thì sao?")
+    _srt(tmp_path / "a.srt", [(0, 2.5, "Nhà tắm thì là mà chật thì sao?")])
+    write_word_timing(tmp_path / "a.srt", [{"start": 0, "end": 2.5, "text": "Nhà tắm thì là mà chật thì sao?", "words": [{**w, "text": " " + w["text"]} for w in words]}])
+    lines = media.read_lines(tmp_path / "a.srt", [], 3)
+    assert lines == [{"start": 0.0, "end": 2.35, "text": "Nhà tắm thì là mà chật thì sao?", "words": words}]
+    clips = [{"id": "c1", "duration": 3, "lines": lines}]
+    answer = {"scenes": [{"lines": ["c1:1"], "picture": {"at": "c1:1", "find": "small bathroom"}}], "cut": {"c1:1": ["thì là mà"]}, "fix": {"c1:1": "Nhà tắm chật thì sao?"}}
+    result = script.build(answer, clips)
+    caption = result["scenes"][0]["captions"][0]
+    assert caption["text"] == "Nhà tắm chật thì sao?" and caption["full"] == lines[0]["text"]
+    assert caption["cuts"] == [{"start": 0.6, "end": 1.5, "text": "thì là mà"}]
+    assert len(caption["words"]) == 5 and script.length(result) == pytest.approx(1.45)
+    assert stumbles.subtract([(0, 2.35)], caption["cuts"]) == [(0, 0.6), (1.5, 2.35)]
+    assert result["scenes"][0]["picture"] == {"start": 0.0, "end": 2.35, "query": "small bathroom"}
+    plain = script.build({**answer, "fix": {}}, clips, cut_stumbles=False, pictures=False)["scenes"][0]
+    assert plain["picture"] is None and "cuts" not in plain["captions"][0] and plain["captions"][0]["text"] == lines[0]["text"]
+    # Cutting everything would leave a silent scene, so the line stays whole.
+    whole = script.build({**answer, "cut": {"c1:1": [lines[0]["text"]]}, "fix": {}}, clips)["scenes"][0]["captions"][0]
+    assert "cuts" not in whole
+
+
+def test_words_stacked_on_a_sentence_end_do_not_lose_the_word_times_of_the_file(tmp_path):
+    _srt(tmp_path / "a.srt", [(0, 2, "một hai ba bốn"), (2, 4, "năm sáu bảy tám")])
+    stacked = [{"start": 2.0, "end": 3.9, "text": "năm"}, *({"start": 4.0, "end": 4.0, "text": w} for w in ("sáu", "bảy", "tám"))]
+    write_word_timing(tmp_path / "a.srt", [{"start": 0, "end": 2, "text": "một hai ba bốn", "words": _words("một hai ba bốn")},
+                                           {"start": 2, "end": 4, "text": "năm sáu bảy tám", "words": stacked}])
+    assert all(line["words"] for line in media.read_lines(tmp_path / "a.srt", [], 4))
+
+
+def test_picture_sources_and_key(client, monkeypatch):
+    calls = []
+
+    def answer(url, params, headers=None):
+        calls.append((url, params, headers))
+        if "openverse" in url:
+            return {"results": [
+                {"title": "Bath", "url": "https://x.test/a.jpg", "thumbnail": "https://x.test/t.jpg", "creator": "An", "width": 900, "height": 1600, "tags": [{"name": "tub"}]},
+                {"title": "tiny", "url": "https://x.test/b.jpg", "width": 100, "height": 100}]}
+        if headers["Authorization"] != "good":
+            raise EditError("picture_key_invalid")
+        if "videos" in url:
+            files = [{"file_type": "video/mp4", "width": w, "height": h, "link": f"https://x.test/{w}.mp4"} for w, h in ((2160, 3840), (1080, 1920), (1920, 1080))]
+            return {"videos": [{"url": "https://www.pexels.com/video/a-small-bathroom-123/", "image": "i", "duration": 9, "user": {"name": "B"}, "video_files": files}]}
+        return {"photos": [{"url": "https://www.pexels.com/photo/1/", "alt": "sink", "photographer": "C", "src": {"medium": "m", "large2x": "l"}}]}
+    monkeypatch.setattr(pictures, "_json", answer)
+    found = client.get("/folder-edits/picture-search", params={"q": "bath"}).json()
+    assert [(item["title"], item["credit"]) for item in found] == [("Bath (tub)", "An / Openverse")]
+    assert "url" not in found[0] and calls[0][1]["license"] == "cc0,pdm"
+
+    assert client.put("/folder-edits/picture-source", json={"key": "bad"}).json()["detail"]["code"] == "picture_key_invalid"
+    assert client.put("/folder-edits/picture-source", json={"key": "good"}).json() == {"pictures": "pexels"}
+    found = pictures.search("bath")
+    assert [(item["kind"], item["title"]) for item in found] == [("video", "a small bathroom"), ("image", "sink")]
+    assert pictures._found[found[0]["id"]]["url"].endswith("/1080.mp4")
+    assert client.put("/folder-edits/picture-source", json={"key": ""}).json() == {"pictures": "openverse"}
+
+
+def test_pictures_cover_the_speaker_and_a_missing_one_does_not_stop_the_video(client, tmp_path, monkeypatch):
+    clip = tmp_path / "a.mp4"
+    subprocess.run([media.get_ffmpeg_path(), "-v", "error", "-y", "-f", "lavfi", "-i", "color=blue:s=360x640:r=30:d=6",
+                    "-f", "lavfi", "-i", "sine=f=300:d=6", "-pix_fmt", "yuv420p", "-c:a", "aac", str(clip)], check=True)
+    red = io.BytesIO()
+    Image.new("RGB", (900, 1600), "red").save(red, "JPEG")
+    job = store.create("", {"target_seconds": 10, "style": "bold", "captions": "auto", "headline": True, "cut_silence": False, "zoom": False, "pictures": True}, {})
+    folder = store.directory(job["id"])
+    (folder / "clips" / "000.mp4").write_bytes(clip.read_bytes())
+    (folder / "work").mkdir()
+    media.extract_wav(clip, folder / "work" / "c1.wav")
+
+    def scene(name, start, query):
+        return {"id": name, "clip": "c1", "start": start, "end": start + 3, "headline": "Giá", "captions": [{"start": start, "end": start + 3, "text": "một hai ba"}],
+                "picture": {"start": start + 1, "end": start + 2, "query": query}}
+    store.update(job["id"], clips=[{"id": "c1", "file": "000.mp4", "duration": 6, "skipped": None, "lines": [], "burned_captions": True}],
+                 script={"title": "", "idea": "", "model": "m", "scenes": [scene("a", 0, "red wall"), scene("b", 3, "offline")]})
+
+    def found(query):
+        if query == "offline":
+            raise EditError("picture_unreachable")
+        pictures._found["0" * 12] = {"url": "https://x.test/a.jpg", "credit": "An", "link": "https://x.test"}
+        return [{"id": "0" * 12, "kind": "image", "title": "red wall"}]
+
+    class Response:
+        def __enter__(self): return self
+        def __exit__(self, *a): return None
+        def raise_for_status(self): return None
+        def iter_content(self, size): return [red.getvalue()]
+    monkeypatch.setattr(pictures, "search", found)
+    monkeypatch.setattr(pictures, "_choose", lambda wanted: {"1": 1})
+    monkeypatch.setattr(pictures.requests, "get", lambda *a, **k: Response())
+    # A person fills the right half, so the headline goes behind them while no picture is shown.
+    monkeypatch.setattr(render, "place_headline", lambda *a: (400, True))
+
+    def matte(base, dest, **kwargs):
+        media.ffmpeg("-f", "lavfi", "-i", "color=black:s=540x960:r=30:d=3,drawbox=x=270:w=270:h=960:color=white:t=fill", dest)
+        return dest
+    monkeypatch.setattr(render.subject_matte, "generate_scene_matte", matte)
+    runner._run(job["id"], False, "")
+    job = store.get(job["id"])
+    assert job["status"] == "done", job["error"]
+    first, second = (s["picture"] for s in job["script"]["scenes"])
+    assert first["file"] and first["credit"] == "An" and second["tried"] and not second.get("file")
+    assert job["script"]["picture_problem"] == "picture_unreachable"
+    assert client.get(f"/folder-edits/{job['id']}/pictures/{first['file']}").status_code == 200
+    assert client.get(f"/folder-edits/{job['id']}/pictures/job.json").status_code == 404
+
+    def pixel(at, x, y):
+        proc = media.run([media.get_ffmpeg_path(), "-v", "error", "-ss", at, "-i", folder / "final.mp4", "-frames:v", 1,
+                          "-vf", f"crop=2:2:{x}:{y},format=rgb24", "-f", "rawvideo", "-"])
+        return tuple(proc.stdout[:3])
+    assert pixel(0.5, 100, 1000)[2] > 150 and pixel(2.5, 100, 1000)[2] > 150
+    assert pixel(1.5, 100, 1000)[0] > 150 and pixel(1.5, 1000, 1000)[0] > 150  # also over the person
+    assert pixel(4.5, 100, 1000)[2] > 150
+
+    files = {"file": ("mine.png", red.getvalue())}
+    assert client.post(f"/folder-edits/{job['id']}/pictures/upload", files=files).json()["kind"] == "image"
+    assert client.post(f"/folder-edits/{job['id']}/pictures/upload", files={"file": ("x.png", b"no")}).json()["detail"]["code"] == "picture_unusable"
+    assert client.post(f"/folder-edits/{job['id']}/pictures", json={"id": "gone"}).json()["detail"]["code"] == "picture_expired"
 
 
 def test_clips_to_video_then_edit_and_render_again(client, tmp_path, monkeypatch):
