@@ -1,0 +1,213 @@
+"""Folder edit API: clips in, scripted vertical video out."""
+from __future__ import annotations
+
+import asyncio
+import json
+from pathlib import Path
+from typing import Literal
+
+from fastapi import APIRouter, File, Form, HTTPException, UploadFile
+from fastapi.responses import FileResponse
+from pydantic import BaseModel, Field, ValidationError, model_validator
+
+from backend.services.folder_edit import drive, runner, script, store
+from backend.services.folder_edit.errors import EditError
+
+router = APIRouter(prefix="/folder-edits")
+MAX_FILES = 60
+
+
+class Options(BaseModel):
+    target_seconds: int = Field(default=45, ge=10, le=180)
+    style: Literal["bold", "clean", "box"] = "bold"
+    captions: Literal["auto", "on", "off"] = "auto"
+    headline: bool = True
+    cut_silence: bool = True
+    zoom: bool = True
+
+
+class Caption(BaseModel):
+    start: float = Field(ge=0)
+    end: float = Field(ge=0)
+    text: str = Field(max_length=300)
+
+
+class Scene(BaseModel):
+    id: str = Field(max_length=20)
+    clip: str = Field(max_length=10)
+    start: float = Field(ge=0)
+    end: float
+    headline: str = Field(default="", max_length=40)
+    captions: list[Caption] = Field(max_length=200)
+
+    @model_validator(mode="after")
+    def _ordered(self):
+        if self.end - self.start < 0.3:
+            raise ValueError("scene is too short")
+        return self
+
+
+class RenderRequest(BaseModel):
+    scenes: list[Scene] | None = Field(default=None, min_length=1, max_length=100)
+    options: Options | None = None
+
+
+class RewriteRequest(BaseModel):
+    note: str = Field(default="", max_length=1000)
+    options: Options | None = None
+
+
+def _get(job_id: str) -> dict:
+    try:
+        return store.get(job_id)
+    except store.NotFound:
+        raise HTTPException(404, "folder edit not found") from None
+
+
+def _idle(job_id: str) -> dict:
+    job = _get(job_id)
+    if job["status"] in store.ACTIVE:
+        raise HTTPException(409, "folder edit is running")
+    return job
+
+
+def _summary(job: dict) -> dict:
+    return {key: job.get(key) for key in ("id", "name", "created_at", "status", "stage", "progress", "error", "rendered_at", "duration")}
+
+
+@router.get("/readiness")
+def readiness():
+    """Whether the two models this feature needs are set up."""
+    from backend.services import sensevoice_runtime, whisper_runtime
+    from backend.services.ai_model_settings import load
+    settings = load()
+    chosen = settings.transcription.provider if settings and settings.transcription else None
+    if chosen == "cloud":
+        listening = True
+    else:
+        listening = whisper_runtime.is_installed() or sensevoice_runtime.status().get("status") == "ready"
+    return {"writer": script.model_name(), "listening": listening}
+
+
+@router.get("")
+def list_edits():
+    return [_summary(job) for job in store.list_jobs()]
+
+
+async def _save(upload: UploadFile, target: Path) -> None:
+    with target.open("wb") as output:
+        while chunk := await upload.read(1 << 20):
+            await asyncio.to_thread(output.write, chunk)
+
+
+@router.post("")
+async def create_edit(
+    files: list[UploadFile] = File(default=[]),
+    music: UploadFile | None = File(default=None),
+    link: str = Form(default=""),
+    name: str = Form(default="", max_length=120),
+    note: str = Form(default="", max_length=1000),
+    options: str = Form(default="{}"),
+):
+    try:
+        parsed = Options.model_validate(json.loads(options))
+    except (ValueError, ValidationError):
+        raise HTTPException(422, "invalid options") from None
+    link = link.strip()
+    if link:
+        try:
+            drive.parse(link)
+        except EditError as exc:
+            raise HTTPException(422, {"code": exc.code}) from None
+    if bool(files) == bool(link) or len(files) > MAX_FILES:
+        raise HTTPException(422, {"code": "choose_source"})
+    job = store.create(name.strip(), parsed.model_dump(), {"link": link} if link else {})
+    folder, names, stems = store.directory(job["id"]), {}, {}
+    try:
+        uploads = sorted(files, key=lambda item: item.filename or "")
+        for upload in uploads:
+            original = Path((upload.filename or "clip").replace("\\", "/"))
+            if original.name.startswith("."):
+                continue
+            stem = stems.setdefault(str(original.with_suffix("")), f"{len(stems):03d}")
+            suffix = original.suffix.lower()
+            stored = stem + (suffix if suffix[1:].isalnum() and len(suffix) <= 6 else "")
+            await _save(upload, folder / "clips" / stored)
+            names[stored] = original.name
+        if music is not None and music.filename:
+            await _save(music, folder / "music")
+    except BaseException:
+        store.delete(job["id"])
+        raise
+    store.update(job["id"], names=names, note=note)
+    runner.start(job["id"], note=note)
+    return store.get(job["id"])
+
+
+@router.get("/{job_id}")
+def get_edit(job_id: str):
+    return _get(job_id)
+
+
+@router.post("/{job_id}/render")
+def render_edit(job_id: str, body: RenderRequest):
+    """Render again with the edited script. Without a script it resumes the unfinished stages."""
+    job = _idle(job_id)
+    changes: dict = {}
+    if body.options:
+        changes["options"] = body.options.model_dump()
+    if body.scenes is not None:
+        if not job["script"]:
+            raise HTTPException(409, "no script yet")
+        clips = {clip["id"]: clip for clip in job["clips"] if not clip["skipped"]}
+        for scene in body.scenes:
+            if scene.clip not in clips or scene.end > clips[scene.clip]["duration"] + 0.1:
+                raise HTTPException(422, {"code": "script_invalid"})
+        changes["script"] = {**job["script"], "scenes": [scene.model_dump() for scene in body.scenes]}
+    if changes:
+        store.update(job_id, **changes)
+    if not runner.start(job_id, note=job.get("note", "")):
+        raise HTTPException(409, "folder edit is running")
+    return store.get(job_id)
+
+
+@router.post("/{job_id}/rewrite")
+def rewrite_edit(job_id: str, body: RewriteRequest):
+    """Ask the model for a new script, then render it."""
+    _idle(job_id)
+    store.update(job_id, note=body.note, **({"options": body.options.model_dump()} if body.options else {}))
+    if not runner.start(job_id, rewrite=True, note=body.note):
+        raise HTTPException(409, "folder edit is running")
+    return store.get(job_id)
+
+
+@router.post("/{job_id}/cancel")
+def cancel_edit(job_id: str):
+    if _get(job_id)["status"] in store.ACTIVE:
+        runner.cancel(job_id)
+    return {"ok": True}
+
+
+@router.delete("/{job_id}")
+def delete_edit(job_id: str):
+    _idle(job_id)
+    store.delete(job_id)
+    return {"ok": True}
+
+
+def _file(job_id: str, name: str, media_type: str, download: str | None = None):
+    _get(job_id)
+    path = store.directory(job_id) / name
+    if not path.is_file():
+        raise HTTPException(404, "file not found")
+    return FileResponse(path, media_type=media_type, filename=download, headers={"Cache-Control": "no-cache"})
+
+
+@router.get("/{job_id}/video")
+def video(job_id: str, download: bool = False):
+    return _file(job_id, "final.mp4", "video/mp4", f"video-{job_id}.mp4" if download else None)
+
+
+@router.get("/{job_id}/poster")
+def poster(job_id: str):
+    return _file(job_id, "poster.jpg", "image/jpeg")

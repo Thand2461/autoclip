@@ -165,3 +165,7 @@ control/
 
 # Python 打包产物
 *.egg-info/
+
+# start-windows.bat downloads
+.runtime/
+/resources/ffmpeg/

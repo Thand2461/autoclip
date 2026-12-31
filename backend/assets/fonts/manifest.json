@@ -86,6 +86,11 @@
     "NotoSansDevanagari-OFL.txt": {
       "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/notosansdevanagari/OFL.txt",
       "sha256": "a216f6f8d85c7228093e0ee5e258d9d377e6671f68acb4db1930b29583d0f331"
+    },
+    "Montserrat-ExtraBold.ttf": {
+      "derived_from": "Montserrat.ttf",
+      "wght": 800,
+      "sha256": "4bc351aff47380fd6c0cc8db4cd5c8ffe51863b14d0c7dd0fd7f40fa984b29eb"
     }
   }
 }

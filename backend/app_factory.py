@@ -153,6 +153,11 @@ def create_app(mode: str = "web") -> FastAPI:
         except Exception:
             logger.exception("未发出的终态事件补发失败")
         try:
+            from backend.services.folder_edit.store import fail_interrupted
+            fail_interrupted()
+        except Exception:
+            logger.exception("标记中断的多素材成片任务失败")
+        try:
             # 只清 projects 根下、库里没有对应行的残留目录；库读失败则什么都不删（RC156 PR4）
             from backend.services.project_orphan_cleanup import cleanup_orphan_project_directories
             cleanup_orphan_project_directories()

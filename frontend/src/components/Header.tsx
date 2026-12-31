@@ -22,7 +22,8 @@ const Header: React.FC = () => {
   const isSettings = location.pathname === '/settings'
   const isCalendar = location.pathname === '/calendar'
   const isStyles = location.pathname === '/styles'
-  const isProjects = !isSettings && !isCalendar && !isStyles
+  const isAutoEdit = location.pathname.startsWith('/auto-edit')
+  const isProjects = !isSettings && !isCalendar && !isStyles && !isAutoEdit
   const { items: styleCatalogItems, loaded: styleCatalogLoaded } = useTemplateCatalog()
   const showStyleNavCount = shouldShowStylesNavCount(styleCatalogItems, styleCatalogLoaded)
   const { theme, toggleTheme } = useTheme()
@@ -48,6 +49,14 @@ const Header: React.FC = () => {
           aria-current={isProjects ? 'page' : undefined}
         >
           {t('项目')}
+        </button>
+        <button
+          type="button"
+          className={`ac-header-nav-btn${isAutoEdit ? ' is-active' : ''}`}
+          onClick={() => navigate('/auto-edit')}
+          aria-current={isAutoEdit ? 'page' : undefined}
+        >
+          {t('folder_edit.title')}
         </button>
         <button
           type="button"

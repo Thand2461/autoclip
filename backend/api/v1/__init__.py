@@ -7,6 +7,7 @@ from .clips import router as clips_router
 from .diagnostics import router as diagnostics_router
 from .example_project import router as example_project_router
 from .files import router as files_router
+from .folder_edit import router as folder_edit_router
 from .health import router as health_router
 from .projects import router as projects_router
 from .publish import router as publish_router
@@ -33,6 +34,7 @@ api_router.include_router(settings_router, tags=["settings"])
 api_router.include_router(publish_router, tags=["publish"])
 api_router.include_router(publish_records_router, tags=["publish"])
 api_router.include_router(studio_router, prefix="/studio", tags=["studio"])
+api_router.include_router(folder_edit_router, tags=["folder-edit"])
 api_router.include_router(example_project_router, tags=["example-project"])
 api_router.include_router(diagnostics_router, tags=["diagnostics"])
 api_router.include_router(ytdlp_router, prefix="/ytdlp", tags=["ytdlp"])
