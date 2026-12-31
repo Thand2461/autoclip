@@ -25,7 +25,7 @@ FONTS = Path(__file__).resolve().parents[2] / "assets" / "fonts"
 HEADLINE_FONT, CAPTION_FONT = "Anton-Regular.ttf", "Montserrat-ExtraBold.ttf"
 MATTE_W, MATTE_H = 270, 480
 WORDS_PER_CAPTION = 4
-RECIPE = 1  # raise it when a change here makes scenes look different, so finished scenes are rendered again
+RECIPE = 2  # raise it when a change here makes scenes look different, so finished scenes are rendered again
 SOUNDS = Path(__file__).resolve().parents[2] / "assets" / "sounds"
 VOICE_LUFS, MUSIC_LUFS = -14.0, -24.0  # the music also ducks under speech
 EFFECTS = {"whoosh": 0.22, "pop": 0.22, "hit": 0.4}
@@ -38,6 +38,28 @@ STYLES: dict[str, dict[str, Any]] = {
     "clean": {"headline": "&H00FFFFFF", "caption": "&H00FFFFFF", "active": "&H00FFFFFF", "outline": 3, "box": False, "upper": False, "size": 74},
     "box": {"headline": "&H00FFFFFF", "caption": "&H00FFFFFF", "active": "&H0033D6FF", "outline": 16, "box": True, "upper": False, "size": 70},
 }
+
+
+def _ass_color(value: str) -> str:
+    return f"&H00{value[5:7]}{value[3:5]}{value[1:3]}"
+
+
+def look_of(options: dict[str, Any]) -> dict[str, Any]:
+    """The chosen text style, with what a sample video taught on top of it."""
+    base = {"words": WORDS_PER_CAPTION, "margin": 470, "pill": None, "plate": "&H00151210", **STYLES[options["style"]]}
+    learned = (options.get("sample") or {}).get("captions")
+    if not learned:
+        return base
+    color, accent = _ass_color(learned["color"]), _ass_color(learned["accent"]) if learned["accent"] else None
+    pill = accent if learned["accent_plate"] else None
+    size = base["size"]
+    if learned["letters"]:  # Montserrat: height of a capital, or of a small letter, to the libass font size
+        size = round(max(44, min(130, learned["letters"] * W * (2.19 if learned["upper"] else 2.87))))
+    # The line ends below the baseline. Stay clear of the edges, where apps put their own buttons.
+    margin = round(max(120, min(1500, H * (1 - learned["base"]) - 0.28 * size))) if learned["base"] else base["margin"]
+    return {**base, "caption": color, "active": color if pill or not accent else accent, "pill": pill, "headline": accent or color, "upper": learned["upper"],
+            "words": learned["words"], "size": size, "margin": margin, "box": bool(learned["plate"]),
+            "plate": _ass_color(learned["plate"]) if learned["plate"] else base["plate"], "outline": round(size * (0.23 if learned["plate"] else 0.055))}
 
 
 def _clock(seconds: float) -> str:
@@ -71,12 +93,16 @@ def remap(parts: list[tuple[float, float]], at: float) -> float:
     return done
 
 
-def caption_ass(captions: list[dict[str, Any]], parts: list[tuple[float, float]], style: str, window: tuple[float, float] | None = None) -> str:
+def caption_ass(captions: list[dict[str, Any]], parts: list[tuple[float, float]], look: dict[str, Any], window: tuple[float, float] | None = None) -> str:
     """``window`` limits the captions to that part of the scene."""
-    look = STYLES[style]
     border = 3 if look["box"] else 1
-    header = (f"Style: C,Montserrat ExtraBold,{look['size']},{look['caption']},{look['caption']},&H00151210,&H80000000,0,0,0,0,"
-              f"100,100,0,0,{border},{look['outline']},{0 if look['box'] else 2},2,90,90,470,1")
+    header = (f"Style: C,Montserrat ExtraBold,{look['size']},{look['caption']},{look['caption']},{look['plate']},&H80000000,0,0,0,0,"
+              f"100,100,0,0,{border},{look['outline']},{0 if look['box'] else 2},2,90,90,{look['margin']},1")
+    on, off = f"{{\\c{look['active']}}}", f"{{\\c{look['caption']}}}"
+    if look["pill"] and not look["box"]:  # a thick outline in the highlight colour makes a rounded plate behind the word
+        on, off = f"{{\\3c{look['pill']}\\bord{round(look['size'] * 0.17)}\\shad0}}", f"{{\\3c{look['plate']}\\bord{look['outline']}\\shad2}}"
+    elif look["pill"]:
+        on = f"{{\\c{look['pill']}}}"
     events = []
     for cue in captions:
         begin, end = remap(parts, cue["start"]), remap(parts, cue["end"])
@@ -99,14 +125,14 @@ def caption_ass(captions: list[dict[str, Any]], parts: list[tuple[float, float]]
             if not kept:
                 continue
             words, times = words[kept[0]:kept[-1] + 1], times[kept[0]:kept[-1] + 1]
-        count = max(1, round(len(words) / WORDS_PER_CAPTION))
+        count = max(1, round(len(words) / look["words"]))
         edges = [round(i * len(words) / count) for i in range(count + 1)]
         for low, high in itertools.pairwise(edges):
-            if look["active"] == look["caption"]:
+            if look["active"] == look["caption"] and not look["pill"]:
                 events.append(f"Dialogue: 0,{_clock(times[low][0])},{_clock(times[high - 1][1])},C,,0,0,0,,{{\\fad(60,0)}}{' '.join(words[low:high])}")
                 continue
             for i in range(low, high):
-                text = " ".join(f"{{\\c{look['active']}}}{w}{{\\c{look['caption']}}}" if k == i else w for k, w in enumerate(words[low:high], low))
+                text = " ".join(f"{on}{w}{off}" if k == i else w for k, w in enumerate(words[low:high], low))
                 events.append(f"Dialogue: 0,{_clock(times[i][0])},{_clock(times[i][1])},C,,0,0,0,,{text}")
     return _ass(header, events)
 
@@ -152,8 +178,7 @@ def place_headline(frames: list[bytes], width: int, height: int) -> tuple[int, b
     return (best[1], True) if best else (300, False)
 
 
-def headline_ass(text: str, style: str, y: int, size: int, duration: float) -> str:
-    look = STYLES[style]
+def headline_ass(text: str, look: dict[str, Any], y: int, size: int, duration: float) -> str:
     header = (f"Style: H,Anton,{size},{look['headline']},{look['headline']},&H00201A16,&H90000000,0,0,0,0,"
               "100,100,0,0,1,0,5,5,20,20,0,1")
     # \an5 centres on the line box; Anton's glyphs sit slightly above it.
@@ -169,6 +194,29 @@ def _matte_frames(matte: Path) -> list[bytes]:
 
 def _key(*parts: Any) -> str:
     return hashlib.sha256(json.dumps([RECIPE, *parts], ensure_ascii=False, default=str).encode()).hexdigest()[:20]
+
+
+def shots(parts: list[tuple[float, float]], captions: list[dict[str, Any]], seconds: float) -> list[tuple[float, float, int]]:
+    """Cut a scene into shots of about ``seconds``: (start, end, shot number). A shot changes where a new caption or word begins."""
+    phrases = {c["start"] for c in captions}
+    spots = sorted((remap(parts, at), at in phrases) for at in phrases | {word[0] for c in captions for word in c.get("words") or []})
+    total, last, changes = sum(b - a for a, b in parts), 0.0, []
+    while total - last > 1.5 * seconds:
+        near = [(abs(at - last - seconds) - (0.25 * seconds if phrase else 0), at) for at, phrase in spots if 0.6 * seconds <= at - last <= 1.6 * seconds and total - at >= 0.5 * seconds]
+        last = min(near)[1] if near else last + seconds
+        changes.append(last)
+    pieces, done, number = [], 0.0, 0
+    for a, b in parts:
+        at = a
+        while changes and changes[0] < done + b - a - 1 / FPS:
+            cut = a + round((changes.pop(0) - done) * FPS) / FPS
+            if cut - at >= 1 / FPS:
+                pieces.append((at, cut, number))
+                at = cut
+            number += 1
+        pieces.append((at, b, number))
+        done += b - a
+    return pieces
 
 
 def plan_scene(index: int, scene: dict[str, Any], clip: dict[str, Any], levels: list[float], options: dict[str, Any], pictures: Path) -> dict[str, Any]:
@@ -192,34 +240,37 @@ def plan_scene(index: int, scene: dict[str, Any], clip: dict[str, Any], levels: 
         if window[1] - window[0] < 0.5:
             window = None
 
-    style = options["style"]
+    look = look_of(options)
     # A picture hides captions that are part of the clip, so it brings its own.
     show = options["captions"] == "on" or (options["captions"] == "auto" and not clip.get("burned_captions"))
-    text = caption_ass(captions, parts, style, None if show else window) if show or (window and options["captions"] == "auto") else ""
+    text = caption_ass(captions, parts, look, None if show else window) if show or (window and options["captions"] == "auto") else ""
+    pace = (options.get("sample") or {}).get("shot") if options.get("zoom", True) else None
+    pieces = [(a, b, 1.12 if (index + number) % 2 else 1.0) for a, b, number in shots(parts, captions, pace)] if pace else None
     plan = {
         "start": start, "end": end, "parts": parts, "length": sum(b - a for a, b in parts), "window": window, "picture": path if window else None,
-        "zoom": 1.08 if index % 2 and options.get("zoom", True) else 1.0, "style": style, "captions": text,
+        "zoom": 1.08 if index % 2 and options.get("zoom", True) else 1.0, "pieces": pieces, "look": look, "captions": text,
         "headline": _plain(scene.get("headline") or "").upper() if options.get("headline", True) else "",
     }
-    plan["base_key"] = _key(clip["file"], bool(clip.get("hdr")), start, end, parts, plan["zoom"])
-    plan["key"] = _key(plan["base_key"], plan["headline"], style, text, window, path.name if window else None)
+    plan["base_key"] = _key(clip["file"], bool(clip.get("hdr")), start, end, parts, pieces or plan["zoom"])
+    plan["key"] = _key(plan["base_key"], plan["headline"], look["headline"], text, window, path.name if window else None)
     return plan
 
 
 def _cut(plan: dict[str, Any], clip: dict[str, Any], work: Path, target: Path) -> None:
     """The spoken parts of the clip, joined and framed, without any overlay."""
     origin = max(0.0, plan["start"] - 1.0)
-    zw, zh = round(W * plan["zoom"] / 2) * 2, round(H * plan["zoom"] / 2) * 2
     colour = f",{HDR_TO_SDR}" if clip.get("hdr") else ""
-    graph, joins = [], ""
-    for i, (a, b) in enumerate(plan["parts"]):
-        a, b = a - origin, b - origin
-        graph.append(f"[0:v]trim={a:.4f}:{b:.4f},setpts=PTS-STARTPTS,fps={FPS},scale={zw}:{zh}:force_original_aspect_ratio=increase,"
+    pieces = plan.get("pieces") or [(a, b, plan["zoom"]) for a, b in plan["parts"]]
+    graph = []
+    for i, (a, b, zoom) in enumerate(pieces):
+        zw, zh = round(W * zoom / 2) * 2, round(H * zoom / 2) * 2
+        graph.append(f"[0:v]trim={a - origin:.4f}:{b - origin:.4f},setpts=PTS-STARTPTS,fps={FPS},scale={zw}:{zh}:force_original_aspect_ratio=increase,"
                      f"crop={W}:{H}:(iw-ow)/2:(ih-oh)*0.35,setsar=1{colour}[v{i}]")
-        graph.append(f"[0:a]atrim={a:.4f}:{b:.4f},asetpts=PTS-STARTPTS,aresample=48000,aformat=channel_layouts=stereo,"
+    for i, (a, b) in enumerate(plan["parts"]):
+        graph.append(f"[0:a]atrim={a - origin:.4f}:{b - origin:.4f},asetpts=PTS-STARTPTS,aresample=48000,aformat=channel_layouts=stereo,"
                      f"afade=t=in:d=0.012,afade=t=out:st={max(0, b - a - 0.015):.4f}:d=0.015[a{i}]")
-        joins += f"[v{i}][a{i}]"
-    graph.append(f"{joins}concat=n={len(plan['parts'])}:v=1:a=1[v][a]")
+    graph.append("".join(f"[v{i}]" for i in range(len(pieces))) + f"concat=n={len(pieces)}:v=1:a=0[v]")
+    graph.append("".join(f"[a{i}]" for i in range(len(plan["parts"]))) + f"concat=n={len(plan['parts'])}:v=0:a=1[a]")
     temp = work / target.name
     media.ffmpeg("-ss", f"{origin:.4f}", "-i", clip["path"], "-t", f"{plan['end'] - origin + 0.5:.4f}", "-filter_complex", ";".join(graph),
                  "-map", "[v]", "-map", "[a]", "-c:v", "libx264", "-crf", 12, "-preset", "veryfast", "-pix_fmt", "yuv420p", "-c:a", "pcm_s16le", temp)
@@ -256,7 +307,7 @@ def render_scene(plan: dict[str, Any], clip: dict[str, Any], work: Path, cache: 
         y, behind = place_headline(_matte_frames(matte) if matte.is_file() else [], width, height)
         # libass sizes fonts by ascent + descent, Pillow by the em square.
         ascent, descent = ImageFont.truetype(str(FONTS / HEADLINE_FONT), size).getmetrics()
-        (work / f"{name}.head.ass").write_text(headline_ass(headline, plan["style"], y, ascent + descent, length), encoding="utf-8")
+        (work / f"{name}.head.ass").write_text(headline_ass(headline, plan["look"], y, ascent + descent, length), encoding="utf-8")
         if behind:
             mask = inputs.count("-i")
             inputs += ["-i", matte]

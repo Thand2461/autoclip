@@ -13,9 +13,10 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from PIL import Image
 
-from backend.api.v1.folder_edit import router
+from backend.api.v1.folder_edit import Options, router
 from backend.services.folder_edit import (
     drive,
+    learn,
     media,
     pictures,
     render,
@@ -128,7 +129,7 @@ def test_headline_avoids_hiding_much_of_the_word():
 
 
 def test_caption_text_cannot_inject_subtitle_commands():
-    ass = render.caption_ass([{"start": 0, "end": 1, "text": r"{\p1}giá\Nrẻ"}], [(0, 1)], "clean")
+    ass = render.caption_ass([{"start": 0, "end": 1, "text": r"{\p1}giá\Nrẻ"}], [(0, 1)], render.look_of({"style": "clean"}))
     assert "p1}giá" not in ass and r"\N" not in ass
 
 
@@ -265,6 +266,67 @@ def test_hdr_clip_becomes_an_ordinary_video(tmp_path):
     (tmp_path / "work").mkdir()
     render._cut(plan, {"path": source, "hdr": True}, tmp_path / "work", tmp_path / "base.mov")
     assert media.probe(tmp_path / "base.mov")["hdr"] is False
+
+
+def _sample(folder, look, seconds=12):
+    """A video with six shots of two seconds and captions drawn in the given look."""
+    fonts = folder / "fonts"
+    fonts.mkdir()
+    (fonts / render.CAPTION_FONT).write_bytes((render.FONTS / render.CAPTION_FONT).read_bytes())
+    words = ["mà", "nhà", "tắm", "của", "mình", "quá", "chật", "nên", "các", "bạn", "phải", "đặt", "riêng", "một", "cái", "hộc", "âm", "tường", "đúng", "kích", "thước", "để", "đồ", "dầu", "gội"]
+    cues = [{"start": i * 1.0, "end": i + 0.95, "text": " ".join(words[i * 2 % 20:i * 2 % 20 + 4])} for i in range(seconds)]
+    (folder / "s.ass").write_text(render.caption_ass(cues, [(0, seconds)], look), encoding="utf-8")
+    colours = ["0x5B7F86", "0xB08A60", "0x303A44", "0xA8B8B0", "0x5A3A48", "0x80A070"]
+    inputs = [arg for colour in colours for arg in ("-f", "lavfi", "-i", f"color={colour}:s=540x960:r=15:d=2")]
+    media.ffmpeg(*inputs, "-filter_complex", "".join(f"[{i}:v]" for i in range(6)) + "concat=n=6,noise=alls=12:allf=t,ass=s.ass:fontsdir=fonts,format=yuv420p[v]",
+                 "-map", "[v]", "-preset", "ultrafast", "sample.mp4", cwd=folder)
+    return folder / "sample.mp4"
+
+
+@pytest.mark.parametrize(("style", "upper", "accent", "plate"), [("bold", True, "#FFD633", None), ("box", False, "#FFD633", "#101215"), ("clean", False, None, None)])
+def test_sample_video_teaches_pace_and_captions(tmp_path, style, upper, accent, plate):
+    found = learn.measure(_sample(tmp_path, render.look_of({"style": style})))
+    assert found["shot"] == pytest.approx(2.0, abs=0.15)
+    captions = found["captions"]
+    assert (captions["upper"], captions["plate"], captions["accent_plate"]) == (upper, plate, False)
+    assert captions["words"] in (3, 4, 5)
+    assert bool(captions["accent"]) == bool(accent)
+    if accent:
+        assert all(abs(int(captions["accent"][i:i + 2], 16) - int(accent[i:i + 2], 16)) < 24 for i in (1, 3, 5))
+    # Rendering with what was learned gives the look back.
+    look, wanted = render.look_of({"style": "clean", "sample": found}), render.look_of({"style": style})
+    assert look["size"] == pytest.approx(wanted["size"], rel=0.12)
+    assert look["margin"] == pytest.approx(wanted["margin"], abs=25)
+    assert look["box"] == wanted["box"]
+
+
+def test_highlight_behind_the_word_is_learned(tmp_path):
+    look = {**render.look_of({"style": "bold"}), "pill": "&H00552DFF", "active": "&H00FFFFFF"}
+    captions = learn.measure(_sample(tmp_path, look))["captions"]
+    assert captions["accent_plate"] is True and captions["accent"].startswith("#F")
+    assert render.look_of({"style": "bold", "sample": {"captions": captions}})["pill"]
+
+
+def test_shots_follow_the_learned_pace():
+    captions = [{"start": 10.0, "words": [[10.0, 10.4], [10.5, 11.0]]}, {"start": 12.1}, {"start": 14.2}]
+    parts = [(10.0, 13.0), (13.5, 16.5)]
+    pieces = render.shots(parts, captions, 2.0)
+    assert [n for *_, n in pieces] == [0, 1, 1, 2]
+    assert pieces[0][1] == pytest.approx(12.1, abs=0.04)  # changes where the caption begins
+    assert sum(b - a for a, b, _ in pieces) == pytest.approx(6.0)
+    assert [n for *_, n in render.shots(parts, captions, 30.0)] == [0, 0]
+
+
+def test_sample_api(client, tmp_path):
+    video = _sample(tmp_path, render.look_of({"style": "bold"}))
+    added = client.post("/folder-edits/samples", files={"file": ("Mẫu đẹp.mp4", video.read_bytes())}).json()
+    assert added["name"] == "Mẫu đẹp" and client.get("/folder-edits/samples").json() == [added]
+    assert client.get(f"/folder-edits/samples/{added['id']}/picture").headers["content-type"] == "image/jpeg"
+    assert not list(store.root().glob("sample-*"))
+    assert Options(sample=added).model_dump()["sample"]["captions"] == added["captions"]
+    assert client.post("/folder-edits/samples", files={"file": ("a.mp4", b"text")}).json()["detail"]["code"] == "sample_unusable"
+    assert client.delete(f"/folder-edits/samples/{added['id']}").json() == {"ok": True}
+    assert client.get("/folder-edits/samples").json() == [] and store.list_jobs() == []
 
 
 def test_music_upload_and_preview(client):

@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import tempfile
 import uuid
 from pathlib import Path
 from typing import Literal
@@ -13,6 +14,7 @@ from pydantic import BaseModel, Field, ValidationError, model_validator
 
 from backend.services.folder_edit import (
     drive,
+    learn,
     media,
     pictures,
     render,
@@ -26,6 +28,28 @@ router = APIRouter(prefix="/folder-edits")
 MAX_FILES = 60
 
 
+COLOR = r"^#[0-9A-Fa-f]{6}$"
+
+
+class LearnedCaptions(BaseModel):
+    base: float | None = Field(default=None, gt=0, lt=1)
+    letters: float | None = Field(default=None, gt=0, lt=0.5)
+    upper: bool
+    words: int = Field(ge=1, le=8)
+    color: str = Field(pattern=COLOR)
+    accent: str | None = Field(default=None, pattern=COLOR)
+    accent_plate: bool = False
+    plate: str | None = Field(default=None, pattern=COLOR)
+
+
+class Sample(BaseModel):
+    """What was learned from a sample video. An edit keeps its own copy, so it still renders after the sample is removed."""
+    id: str = Field(pattern=learn.ID.pattern)
+    name: str = Field(max_length=120)
+    shot: float | None = Field(default=None, ge=0.5, le=600)
+    captions: LearnedCaptions | None = None
+
+
 class Options(BaseModel):
     target_seconds: int = Field(default=45, ge=10, le=180)
     style: Literal["bold", "clean", "box"] = "bold"
@@ -37,6 +61,7 @@ class Options(BaseModel):
     zoom: bool = True
     music: Literal["off", "calm", "bright", "drive", "own"] = "calm"
     sounds: bool = True
+    sample: Sample | None = None
 
 
 class Cut(BaseModel):
@@ -155,6 +180,37 @@ def picture_search(q: str = Query(min_length=1, max_length=80)):
 @router.get("/sounds/{name}")
 def built_in_music(name: Literal["calm", "bright", "drive"]):
     return FileResponse(render.SOUNDS / f"music-{name}.ogg", media_type="audio/ogg")
+
+
+@router.get("/samples")
+def list_samples():
+    return learn.samples()
+
+
+@router.post("/samples")
+async def add_sample(file: UploadFile = File()):
+    """Measure how a sample video is cut and captioned."""
+    with tempfile.TemporaryDirectory(prefix="sample-", dir=store.root(), ignore_cleanup_errors=True) as folder:
+        video = Path(folder) / "sample"
+        await _save(file, video)
+        try:
+            return await asyncio.to_thread(learn.add, video, Path((file.filename or "").replace("\\", "/")).stem)
+        except EditError as exc:
+            raise HTTPException(422, {"code": exc.code}) from None
+
+
+@router.delete("/samples/{sample_id}")
+def remove_sample(sample_id: str):
+    learn.remove(sample_id)
+    return {"ok": True}
+
+
+@router.get("/samples/{sample_id}/picture")
+def sample_picture(sample_id: str):
+    path = learn.picture(sample_id)
+    if not path:
+        raise HTTPException(404, "file not found")
+    return FileResponse(path, media_type="image/jpeg")
 
 
 @router.get("")

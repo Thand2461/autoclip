@@ -25,6 +25,8 @@ Trong **Cài đặt**, chọn hai model:
 | Dựng | Cắt lặng, đặt chữ lớn sau người, phụ đề theo từng từ, đổi clip HDR về màu thường, cân âm lượng, nhạc nền tự nhỏ khi có lời, tiếng động khi chuyển cảnh | `render.py` |
 
 Kết quả từng bước được giữ lại trong `<data>/folder-edits/<id>/`, nên khi thử lại app làm tiếp từ chỗ dừng.
+**Học từ video mẫu** (`learn.py`): app đo nhịp cắt, vị trí, cỡ, màu chữ, màu nhấn, nền chữ và số từ mỗi lần hiện của một video mẫu. Phép đo chạy trên máy, không gọi model AI và không giữ lại video mẫu.
+Nhịp cắt được áp bằng cách đổi cỡ khung tại chỗ bắt đầu một câu hoặc một từ. App không học phông chữ, hiệu ứng chuyển cảnh, màu phim và nhạc; phụ đề phải nằm giữa khung và đứng yên một chỗ.
 Cảnh đã dựng nằm trong `cache/`; khi dựng lại, app chỉ dựng những cảnh có thay đổi rồi ghép, không nén hình thêm lần nữa.
 Nhạc nền và tiếng động có sẵn được tạo hoàn toàn bằng `scripts/make_folder_edit_sounds.py`, không dùng bản thu hay mẫu âm thanh nào của người khác.
 Bộ dựng dùng một luồng việc duy nhất: các video xếp hàng, mỗi lúc dựng một video.

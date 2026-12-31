@@ -4,6 +4,22 @@ import { apiTokenHeaders } from '../../services/apiToken'
 import { acToast } from '../../ui/toast'
 import { buildApiUrl } from '../../utils/apiConfig'
 
+export interface LearnedSample {
+  id: string
+  name: string
+  duration?: number
+  shot: number | null
+  captions: {
+    base: number | null
+    letters: number | null
+    upper: boolean
+    words: number
+    color: string
+    accent: string | null
+    accent_plate: boolean
+    plate: string | null
+  } | null
+}
 export interface EditOptions {
   target_seconds: number
   style: 'bold' | 'clean' | 'box'
@@ -15,6 +31,7 @@ export interface EditOptions {
   music: 'off' | 'calm' | 'bright' | 'drive' | 'own'
   sounds: boolean
   zoom: boolean
+  sample?: LearnedSample | null
 }
 export interface EditCaption {
   start: number
@@ -95,6 +112,14 @@ export const folderEditApi = {
     form.append('file', file)
     await axios.post(url(`/${id}/music`), form, headers())
   },
+  samples: async () => (await axios.get<LearnedSample[]>(url('/samples'), headers())).data,
+  addSample: async (file: File) => {
+    const form = new FormData()
+    form.append('file', file)
+    return (await axios.post<LearnedSample>(url('/samples'), form, headers())).data
+  },
+  removeSample: async (id: string) => { await axios.delete(url(`/samples/${id}`), headers()) },
+  sampleUrl: (id: string) => url(`/samples/${id}/picture`),
   soundUrl: (name: string) => url(`/sounds/${name}`),
   pictureUrl: (id: string, file: string) => url(`/${id}/pictures/${file}`),
   videoUrl: (job: EditSummary) => url(`/${job.id}/video?v=${job.rendered_at ?? 0}`),
@@ -106,7 +131,7 @@ const ERRORS = [
   'drive_link_invalid', 'drive_unreachable', 'drive_not_public', 'drive_empty', 'no_usable_clip', 'listen_failed',
   'no_model', 'no_speech', 'too_long', 'model_failed', 'script_invalid', 'interrupted', 'choose_source',
   'picture_key_invalid', 'picture_limit', 'picture_unreachable', 'picture_unusable', 'picture_expired',
-  'music_unusable',
+  'music_unusable', 'sample_unusable', 'sample_empty',
 ]
 export const errorText = (code: string) => t(`folder_edit.error.${ERRORS.includes(code) ? code : 'unexpected'}`)
 export const showError = (error: unknown) => { acToast.error(errorText(errorCode(error))) }

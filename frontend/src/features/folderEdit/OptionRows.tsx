@@ -3,6 +3,7 @@ import { Switch } from 'antd'
 import { t } from '../../i18n'
 import { Btn, Row, Segmented } from '../../ui'
 import { folderEditApi, type EditOptions } from './api'
+import SampleRow from './SampleRow'
 
 export const DEFAULT_OPTIONS: EditOptions = {
   target_seconds: 45, style: 'bold', captions: 'auto', headline: true, cut_silence: true, cut_stumbles: true, pictures: true, zoom: true, music: 'calm', sounds: true,
@@ -44,10 +45,14 @@ const OptionRows: React.FC<Props> = ({ value, onChange, showLength = true, music
             options={LENGTHS.map(n => ({ value: String(n), label: t('folder_edit.seconds', { n }) }))} />
         </Row>
       )}
-      <Row label={t('folder_edit.style')}>
+      <SampleRow value={value.sample ?? null} onChange={sample => set({
+        sample,
+        ...(sample?.duration && showLength ? { target_seconds: LENGTHS.reduce((a, b) => (Math.abs(b - sample.duration!) < Math.abs(a - sample.duration!) ? b : a)) } : {}),
+      })} />
+      {!value.sample?.captions && <Row label={t('folder_edit.style')}>
         <Segmented size="sm" ariaLabel={t('folder_edit.style')} value={value.style} onChange={style => set({ style })}
           options={(['bold', 'clean', 'box'] as const).map(v => ({ value: v, label: t(`folder_edit.style_${v}`) }))} />
-      </Row>
+      </Row>}
       <Row label={t('folder_edit.captions')} hint={t('folder_edit.captions_hint')}>
         <Segmented size="sm" ariaLabel={t('folder_edit.captions')} value={value.captions} onChange={captions => set({ captions })}
           options={(['auto', 'on', 'off'] as const).map(v => ({ value: v, label: t(`folder_edit.captions_${v}`) }))} />
