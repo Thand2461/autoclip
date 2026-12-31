@@ -3470,7 +3470,7 @@
   "folder_edit.uploading": "Uploaden {{n}}%",
   "folder_edit.recent": "Recente video’s",
   "folder_edit.untitled": "Video",
-  "folder_edit.need_writer": "Kies een taalmodel zodat de app scripts kan schrijven.",
+  "folder_edit.need_writer": "Verbind een AI zodat de app scripts kan schrijven.",
   "folder_edit.need_listening": "Kies een spraakmodel zodat de app je clips kan beluisteren.",
   "folder_edit.open_settings": "Instellingen openen",
   "folder_edit.stage.queued": "Wacht",
@@ -3571,5 +3571,15 @@
   "folder_edit.music_own": "Eigen",
   "folder_edit.music_try": "Luisteren",
   "folder_edit.sounds": "Geluidseffecten bij scènewissels",
-  "folder_edit.error.music_unusable": "Dit bestand heeft geen bruikbaar geluid. Kies een ander muziekbestand."
+  "folder_edit.error.music_unusable": "Dit bestand heeft geen bruikbaar geluid. Kies een ander muziekbestand.",
+  "folder_edit.writer": "AI die het script schrijft",
+  "folder_edit.writer_hint": "Elk daarvan kan het hele werk doen.",
+  "folder_edit.antigravity_install": "Antigravity draait op je computer via de tool van Google. Open PowerShell of een terminal, plak deze opdracht om te installeren, start daarna agy en log in met Google.",
+  "folder_edit.error.writer_not_connected": "Deze AI is niet verbonden. Verbind hem in de instellingen.",
+  "folder_edit.error.antigravity_missing": "Antigravity is niet gevonden op deze computer.",
+  "folder_edit.error.antigravity_signed_out": "Antigravity is niet ingelogd. Open PowerShell of een terminal, start agy en log in met Google.",
+  "folder_edit.error.antigravity_failed": "Antigravity kon het script niet schrijven. Probeer het opnieuw of kies een andere AI.",
+  "Claude": "Claude",
+  "Anthropic Claude": "Anthropic Claude",
+  "Anthropic 官方 Claude 接口，地址已预设。": "Officiële Claude-API van Anthropic. Het adres is vooraf ingesteld."
 }

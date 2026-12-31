@@ -3470,7 +3470,7 @@
   "folder_edit.uploading": "در حال بارگذاری {{n}}%",
   "folder_edit.recent": "ویدیوهای اخیر",
   "folder_edit.untitled": "ویدیو",
-  "folder_edit.need_writer": "یک مدل زبانی انتخاب کنید تا برنامه بتواند فیلم‌نامه بنویسد.",
+  "folder_edit.need_writer": "یک هوش مصنوعی وصل کنید تا برنامه بتواند متن بنویسد.",
   "folder_edit.need_listening": "یک مدل گفتار انتخاب کنید تا برنامه بتواند کلیپ‌ها را بشنود.",
   "folder_edit.open_settings": "باز کردن تنظیمات",
   "folder_edit.stage.queued": "در انتظار",
@@ -3571,5 +3571,15 @@
   "folder_edit.music_own": "موسیقی خودتان",
   "folder_edit.music_try": "شنیدن",
   "folder_edit.sounds": "جلوه صوتی هنگام تغییر صحنه",
-  "folder_edit.error.music_unusable": "این فایل صدای قابل استفاده ندارد. فایل موسیقی دیگری انتخاب کنید."
+  "folder_edit.error.music_unusable": "این فایل صدای قابل استفاده ندارد. فایل موسیقی دیگری انتخاب کنید.",
+  "folder_edit.writer": "هوش مصنوعی نویسندهٔ متن",
+  "folder_edit.writer_hint": "هر کدام همهٔ کار را انجام می‌دهد.",
+  "folder_edit.antigravity_install": "Antigravity با ابزار خود Google روی رایانهٔ شما اجرا می‌شود. PowerShell یا ترمینال را باز کنید، این دستور را برای نصب بچسبانید، سپس agy را اجرا کنید و وارد Google شوید.",
+  "folder_edit.error.writer_not_connected": "این هوش مصنوعی متصل نیست. آن را در تنظیمات وصل کنید.",
+  "folder_edit.error.antigravity_missing": "Antigravity در این رایانه پیدا نشد.",
+  "folder_edit.error.antigravity_signed_out": "وارد Antigravity نشده‌اید. PowerShell یا ترمینال را باز کنید، agy را اجرا کنید و وارد Google شوید.",
+  "folder_edit.error.antigravity_failed": "Antigravity نتوانست متن را بنویسد. دوباره تلاش کنید یا هوش مصنوعی دیگری انتخاب کنید.",
+  "Claude": "Claude",
+  "Anthropic Claude": "Anthropic Claude",
+  "Anthropic 官方 Claude 接口，地址已预设。": "API رسمی Claude از Anthropic. نشانی از پیش تنظیم شده است."
 }

@@ -3470,7 +3470,7 @@
   "folder_edit.uploading": "กำลังอัปโหลด {{n}}%",
   "folder_edit.recent": "วิดีโอล่าสุด",
   "folder_edit.untitled": "วิดีโอ",
-  "folder_edit.need_writer": "เลือกโมเดลภาษาเพื่อให้แอปเขียนสคริปต์ได้",
+  "folder_edit.need_writer": "เชื่อมต่อ AI เพื่อให้แอปเขียนสคริปต์ได้",
   "folder_edit.need_listening": "เลือกโมเดลเสียงพูดเพื่อให้แอปฟังคลิปได้",
   "folder_edit.open_settings": "เปิดการตั้งค่า",
   "folder_edit.stage.queued": "กำลังรอ",
@@ -3571,5 +3571,15 @@
   "folder_edit.music_own": "ของคุณ",
   "folder_edit.music_try": "ลองฟัง",
   "folder_edit.sounds": "เสียงประกอบตอนเปลี่ยนฉาก",
-  "folder_edit.error.music_unusable": "ไฟล์นี้ไม่มีเสียงที่ใช้ได้ โปรดเลือกไฟล์เพลงอื่น"
+  "folder_edit.error.music_unusable": "ไฟล์นี้ไม่มีเสียงที่ใช้ได้ โปรดเลือกไฟล์เพลงอื่น",
+  "folder_edit.writer": "AI ที่เขียนสคริปต์",
+  "folder_edit.writer_hint": "เลือกตัวไหนก็ทำได้ครบทุกขั้นตอน",
+  "folder_edit.antigravity_install": "Antigravity ทำงานบนคอมพิวเตอร์ของคุณผ่านเครื่องมือของ Google เปิด PowerShell หรือเทอร์มินัล วางคำสั่งนี้เพื่อติดตั้ง แล้วเรียก agy และลงชื่อเข้าใช้ Google",
+  "folder_edit.error.writer_not_connected": "AI นี้ยังไม่ได้เชื่อมต่อ โปรดเชื่อมต่อในการตั้งค่า",
+  "folder_edit.error.antigravity_missing": "ไม่พบ Antigravity ในคอมพิวเตอร์เครื่องนี้",
+  "folder_edit.error.antigravity_signed_out": "Antigravity ยังไม่ได้ลงชื่อเข้าใช้ เปิด PowerShell หรือเทอร์มินัล เรียก agy แล้วลงชื่อเข้าใช้ Google",
+  "folder_edit.error.antigravity_failed": "Antigravity เขียนสคริปต์ไม่สำเร็จ ลองอีกครั้งหรือเลือก AI อื่น",
+  "Claude": "Claude",
+  "Anthropic Claude": "Anthropic Claude",
+  "Anthropic 官方 Claude 接口，地址已预设。": "API ทางการของ Claude จาก Anthropic ตั้งที่อยู่ไว้ให้แล้ว"
 }

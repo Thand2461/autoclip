@@ -3,10 +3,11 @@ from __future__ import annotations
 
 import json
 import uuid
+from collections.abc import Callable
 from typing import Any
 
-from . import stumbles
-from .errors import EditError, reason
+from . import stumbles, writers
+from .errors import Cancelled, EditError, reason
 
 MAX_TRANSCRIPT_CHARS = 150_000
 
@@ -31,17 +32,6 @@ PICTURE_RULE = """- "picture": hình minh họa chèn lên trong lúc người n
 """
 CUT_RULE = """- "cut": đoạn nói vấp, từ thừa hoặc nói lại nằm TRONG câu đã chọn, chép đúng nguyên văn các từ liền nhau cần bỏ. Cũng dùng để bỏ các từ lẻ ở đầu hoặc cuối cảnh thuộc về câu khác. Phần còn lại phải nghe tự nhiên và giữ nguyên nghĩa. "fix" của câu đó là câu sau khi đã bỏ. Không cần thì để rỗng.
 """
-
-
-def model_name() -> str | None:
-    """Name of the language model in use, or None when none is configured."""
-    from backend.core.llm_manager import get_llm_manager
-    manager = get_llm_manager()
-    manager._reload_if_settings_changed()
-    if not manager.current_provider:
-        return None
-    info = manager.get_current_provider_info() or {}
-    return str(info.get("model") or info.get("display_name") or "AI")
 
 
 def transcript(clips: list[dict[str, Any]]) -> str:
@@ -132,14 +122,12 @@ def length(script: dict[str, Any]) -> float:
     return sum(scene["end"] - scene["start"] for scene in script["scenes"]) - cut
 
 
-def write(clips: list[dict[str, Any]], options: dict[str, Any], note: str = "") -> dict[str, Any]:
-    from backend.core.llm_manager import get_llm_manager
-
+def write(clips: list[dict[str, Any]], options: dict[str, Any], note: str = "", check: Callable[[], None] = lambda: None) -> dict[str, Any]:
     target = options["target_seconds"]
     pictures = options.get("pictures", False)
     cut_stumbles = options.get("cut_stumbles", False)
     timed = cut_stumbles and any(line.get("words") for clip in clips for line in clip.get("lines") or [])
-    used_model = model_name()
+    used_model = writers.current()
     if used_model is None:
         raise EditError("no_model")
     text = transcript(clips)
@@ -147,20 +135,24 @@ def write(clips: list[dict[str, Any]], options: dict[str, Any], note: str = "") 
         raise EditError("no_speech")
     if len(text) > MAX_TRANSCRIPT_CHARS:
         raise EditError("too_long")
-    manager = get_llm_manager()
     rules = (PICTURE_RULE if pictures else "") + (CUT_RULE if timed else "")
     shape = {"picture": ', "picture": {"at": "c1:2", "find": "..."}' if pictures else "", "cut": ', "cut": {"c1:2": ["các từ cần bỏ"]}' if timed else ""}
     extra = f"- Yêu cầu riêng của người dùng: {json.dumps(note, ensure_ascii=False)}\n" if note else ""
     feedback, best = "", None
     for _ in range(2):
         try:
-            reply = manager.call_with_retry(PROMPT.format(target=target, extra=rules, note=extra + feedback, **shape), text)
+            prompt = PROMPT.format(target=target, extra=rules, note=extra + feedback, **shape)
+            reply = writers.ask(prompt, text, check)
+        except Cancelled:
+            raise
         except Exception as exc:
             if best:
                 break
+            if isinstance(exc, EditError):
+                raise
             raise EditError("model_failed", reason(exc)) from exc
         try:
-            script = build(manager.parse_json_response(reply), clips, cut_stumbles=cut_stumbles, pictures=pictures)
+            script = build(writers.parse(reply), clips, cut_stumbles=cut_stumbles, pictures=pictures)
         except (EditError, ValueError):
             feedback = "- Lần trước bạn trả về JSON sai hoặc dùng mã câu không tồn tại. Hãy trả về đúng mẫu.\n"
             continue

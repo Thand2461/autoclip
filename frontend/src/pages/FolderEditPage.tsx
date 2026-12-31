@@ -6,6 +6,7 @@ import { Btn, Icon, ProgressLine, Row, Section, StatusDot } from '../ui'
 import OptionRows, { DEFAULT_OPTIONS } from '../features/folderEdit/OptionRows'
 import ScriptEditor from '../features/folderEdit/ScriptEditor'
 import Timeline from '../features/folderEdit/Timeline'
+import WriterRow from '../features/folderEdit/WriterRow'
 import { useSceneHistory } from '../features/folderEdit/useSceneHistory'
 import {
   errorText, folderEditApi, isActive, showError,
@@ -91,8 +92,7 @@ const NewEdit: React.FC = () => {
       <h1 className="ac-title">{t('folder_edit.title')}</h1>
       <p className="ac-sub">{t('folder_edit.subtitle')}</p>
       {ready && !ready.writer && (
-        <p className="ac-note ac-note--warn">{t('folder_edit.need_writer')}{' '}
-          <Btn size="sm" onClick={() => navigate('/settings?section=analysis')}>{t('folder_edit.open_settings')}</Btn></p>
+        <p className="ac-note ac-note--warn">{t('folder_edit.need_writer')}</p>
       )}
       {ready && !ready.listening && (
         <p className="ac-note ac-note--warn">{t('folder_edit.need_listening')}{' '}
@@ -124,6 +124,7 @@ const NewEdit: React.FC = () => {
       </div>
 
       <div className="fe-field">
+        <WriterRow onChange={writer => setReady(value => value && { ...value, writer })} />
         <OptionRows value={options} onChange={setOptions} musicName={music?.name} onMusicFile={setMusic} />
         {options.pictures && ready && (
           <Row label={t('folder_edit.picture_source')} hint={t('folder_edit.picture_source_hint')}>
@@ -262,6 +263,7 @@ const EditResult: React.FC<{ id: string }> = ({ id }) => {
               <div className="fe-actions">
                 <Btn variant="cta" disabled={busy} onClick={render}>{t('folder_edit.render')}</Btn>
               </div>
+              <WriterRow disabled={busy} />
               <textarea className="ac-input ac-textarea fe-field" style={{ minHeight: 72 }} maxLength={1000} placeholder={t('folder_edit.note')}
                 aria-label={t('folder_edit.note')} value={note} disabled={busy} onChange={event => setNote(event.target.value)} />
               <div className="fe-actions">

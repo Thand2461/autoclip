@@ -6,10 +6,14 @@
 
 Bấm đúp `start-windows.bat`. Lần đầu app tải Python, các gói cần thiết và ffmpeg vào chính thư mục này, không cài gì vào hệ thống.
 
-Trong **Cài đặt**, chọn hai model:
+App cần hai thứ:
 
-- **Model ngôn ngữ** để viết kịch bản.
-- **Model nhận giọng nói** để nghe clip: chạy trên máy (Whisper, SenseVoice) hoặc dùng dịch vụ cloud. Với tiếng Việt nên dùng Whisper `large-v3-turbo` (khoảng 1,6 GB); các bản `tiny`, `base`, `small` chép sai nhiều.
+- **AI viết kịch bản**, chọn ngay trên trang Dựng tự động. AI nào trong bốn cái dưới đây cũng làm được từ đầu đến cuối (`writers.py`):
+  - **ChatGPT**: đăng nhập bằng gói ChatGPT, hoặc dùng khóa API của OpenAI.
+  - **Claude**: khóa API của Anthropic. Model mặc định `claude-opus-5-6` cần tài khoản cho phép lưu dữ liệu 30 ngày; nếu không thì chọn model khác trong Cài đặt.
+  - **Gemini**: khóa API của Google AI Studio.
+  - **Antigravity**: app chạy công cụ `agy` của Google trên máy ở chế độ không giao diện (`antigravity.py`). [Điều khoản](https://antigravity.google/terms) cho phép phần mềm khác gọi `agy` nguyên bản, nhưng cấm lấy tài khoản ra dùng ngoài `agy`, dùng `agy` làm cổng model chung, hoặc dùng chung một tài khoản cho nhiều người. Vì vậy app không đọc thông tin đăng nhập, và chỉ trang Dựng tự động dùng Antigravity.
+- **Model nhận giọng nói**, chọn trong **Cài đặt**, để nghe clip: chạy trên máy (Whisper, SenseVoice) hoặc dùng dịch vụ cloud. Với tiếng Việt nên dùng Whisper `large-v3-turbo` (khoảng 1,6 GB); các bản `tiny`, `base`, `small` chép sai nhiều.
 
 **Kho hình** nằm ngay trên trang Dựng tự động. Có khóa miễn phí của [Pexels](https://www.pexels.com/api/) thì app tìm cả video dọc lẫn ảnh. Không có khóa, app chỉ tìm ảnh thuộc phạm vi công cộng ở Openverse, và Openverse giới hạn 10 lượt tìm mỗi ngày cho người dùng không đăng ký.
 

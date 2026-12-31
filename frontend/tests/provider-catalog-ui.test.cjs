@@ -47,7 +47,7 @@ const Catalog = loadTs('ProviderCatalog.tsx', {
   '../../ui': ui,
 }).default
 
-test('catalog renders recommended / popular / local and keeps more collapsed', () => {
+test('catalog shows the main AIs and local listening, and keeps more collapsed', () => {
   const opened = []
   const tree = Catalog({
     settings, query: '', filter: 'all', moreOpen: false, selectedId: null, asrReady: { whisper: true },
@@ -55,13 +55,12 @@ test('catalog renders recommended / popular / local and keeps more collapsed', (
   })
   const nodes = flatten(tree)
   const groups = nodes.filter(node => node.props && node.props['data-provider-group']).map(node => node.props['data-provider-group'])
-  assert.deepEqual(groups, ['recommended', 'popular', 'local', 'more'])
+  assert.deepEqual(groups, ['recommended', 'local', 'more'])
   const cards = nodes.filter(node => node.props && node.props['data-provider-id'])
   const recommended = nodes.find(node => node.props && node.props['data-provider-group'] === 'recommended')
   const recommendedIds = flatten(recommended).filter(node => node.props && node.props['data-provider-id']).map(node => node.props['data-provider-id'])
-  assert.deepEqual(recommendedIds, ['deepseek', 'dashscope', 'apimart'])
-  assert.ok(cards.some(node => node.props['data-provider-id'] === 'api88'))
-  assert.ok(cards.some(node => node.props['data-provider-id'] === 'deepseek'))
+  assert.deepEqual(recommendedIds, ['chatgpt_subscription', 'openai', 'anthropic', 'gemini'])
+  assert.equal(cards.some(node => node.props['data-provider-id'] === 'deepseek'), false)
   assert.ok(cards.some(node => node.props['data-provider-id'] === 'whisper'))
   assert.equal(cards.some(node => node.props['data-provider-id'] === 'openrouter'), false)
   const moreBtn = nodes.find(node => node.props && node.props.className === 'ac-provider-more')
@@ -71,23 +70,18 @@ test('catalog renders recommended / popular / local and keeps more collapsed', (
 
   const whisper = cards.find(node => node.props['data-provider-id'] === 'whisper')
   assert.match(textOf(whisper), /settings\.providers\.available/)
-  const deepseek = cards.find(node => node.props['data-provider-id'] === 'deepseek')
-  assert.match(textOf(deepseek), /settings\.providers\.configure/)
-  const api88 = cards.find(node => node.props['data-provider-id'] === 'api88')
-  assert.match(textOf(api88), /settings\.providers\.configure/)
-  deepseek.props.onClick()
-  assert.deepEqual(opened, ['deepseek'])
+  const claude = cards.find(node => node.props['data-provider-id'] === 'anthropic')
+  assert.match(textOf(claude), /settings\.providers\.configure/)
+  claude.props.onClick()
+  assert.deepEqual(opened, ['anthropic'])
   const gemini = cards.find(node => node.props['data-provider-id'] === 'gemini')
   const openai = cards.find(node => node.props['data-provider-id'] === 'openai')
-  const seed = cards.find(node => node.props['data-provider-id'] === 'seed')
   // Keep catalog cards concise and uniform: quality tiers & caveats live on ProviderDetail, not on grid cards.
-  for (const card of [deepseek, gemini, openai, seed]) {
+  for (const card of [claude, gemini, openai]) {
     assert.equal(flatten(card).some(node => node.props && node.props['data-success-tier']), false)
     assert.equal(flatten(card).some(node => node.props && node.props['data-latency-tier']), false)
     assert.equal(flatten(card).some(node => node.props && node.props['data-caveat-key']), false)
   }
-  assert.equal(recommendedIds.includes('gemini'), false)
-  assert.equal(recommendedIds.includes('openai'), false)
 })
 
 test('provider detail still displays quality tiers and caveats for deepseek, gemini, and openai', () => {
@@ -158,7 +152,7 @@ test('catalog distinguishes configured credentials from verified connections', (
         ...settings,
         connections: [{ id: 'ds', name: 'DeepSeek', provider: 'deepseek', base_url: '', has_key: true, validation_status, image_api: 'auto', image_base_url: '' }],
       },
-      query: '', filter: 'all', moreOpen: false,
+      query: '', filter: 'all', moreOpen: true,
       onQuery: () => {}, onFilter: () => {}, onToggleMore: () => {}, onOpen: () => {},
     })
     const card = flatten(tree).find(node => node.props?.['data-provider-id'] === 'deepseek')
@@ -827,7 +821,7 @@ test('dynamic providers omit the generic sponsor badge and show only clean offer
   })
   try {
     const tree = Catalog({
-      settings, query: '', filter: 'all', moreOpen: false, selectedId: null,
+      settings, query: '', filter: 'all', moreOpen: true, selectedId: null,
       onQuery: () => {}, onFilter: () => {}, onToggleMore: () => {}, onOpen: () => {},
     })
     const nodes = flatten(tree)
@@ -898,7 +892,7 @@ test('dynamic providers omit the generic sponsor badge and show only clean offer
       ],
     })
     const overrideNodes = flatten(Catalog({
-      settings, query: '', filter: 'all', moreOpen: false, selectedId: null,
+      settings, query: '', filter: 'all', moreOpen: true, selectedId: null,
       onQuery: () => {}, onFilter: () => {}, onToggleMore: () => {}, onOpen: () => {},
     }))
     const apimartHidden = overrideNodes.find(node => node.props?.['data-provider-id'] === 'apimart')

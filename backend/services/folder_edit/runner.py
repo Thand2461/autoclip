@@ -62,7 +62,7 @@ def _run(job_id: str, rewrite: bool, note: str) -> None:
         job = store.get(job_id)
         if rewrite or not job["script"]:
             stage("writing")
-            result = script.write(job["clips"], job["options"], note)
+            result = script.write(job["clips"], job["options"], note, check)
             check()
             job = store.update(job_id, script=result)
         if job["options"].get("pictures") and any(_wants_picture(scene) for scene in job["script"]["scenes"]):

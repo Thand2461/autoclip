@@ -3470,7 +3470,7 @@
   "folder_edit.uploading": "Загрузка {{n}}%",
   "folder_edit.recent": "Недавние видео",
   "folder_edit.untitled": "Видео",
-  "folder_edit.need_writer": "Выберите языковую модель, чтобы приложение могло писать сценарии.",
+  "folder_edit.need_writer": "Подключите ИИ, чтобы приложение могло писать сценарии.",
   "folder_edit.need_listening": "Выберите модель речи, чтобы приложение могло слушать клипы.",
   "folder_edit.open_settings": "Открыть настройки",
   "folder_edit.stage.queued": "Ожидание",
@@ -3571,5 +3571,15 @@
   "folder_edit.music_own": "Своя",
   "folder_edit.music_try": "Прослушать",
   "folder_edit.sounds": "Звуковые эффекты при смене сцен",
-  "folder_edit.error.music_unusable": "В этом файле нет подходящего звука. Выберите другой музыкальный файл."
+  "folder_edit.error.music_unusable": "В этом файле нет подходящего звука. Выберите другой музыкальный файл.",
+  "folder_edit.writer": "ИИ для сценария",
+  "folder_edit.writer_hint": "Любой из них справится со всей работой.",
+  "folder_edit.antigravity_install": "Antigravity работает на вашем компьютере через инструмент Google. Откройте PowerShell или терминал, вставьте эту команду для установки, затем запустите agy и войдите в Google.",
+  "folder_edit.error.writer_not_connected": "Этот ИИ не подключён. Подключите его в настройках.",
+  "folder_edit.error.antigravity_missing": "Antigravity не найден на этом компьютере.",
+  "folder_edit.error.antigravity_signed_out": "В Antigravity не выполнен вход. Откройте PowerShell или терминал, запустите agy и войдите в Google.",
+  "folder_edit.error.antigravity_failed": "Antigravity не смог написать сценарий. Попробуйте снова или выберите другой ИИ.",
+  "Claude": "Claude",
+  "Anthropic Claude": "Anthropic Claude",
+  "Anthropic 官方 Claude 接口，地址已预设。": "Официальный API Claude от Anthropic. Адрес уже задан."
 }

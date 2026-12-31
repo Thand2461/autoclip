@@ -253,6 +253,7 @@ def _resolve_gemini_backup_base_url(base_url: str) -> str:
 
 def create_provider_for_backup(candidate: BackupCandidate):
     """Instantiate an isolated LLMProvider for a backup connection without mutating global settings."""
+    from backend.core.anthropic_transport import is_official_anthropic
     from backend.core.cloud_presets import resolve_cloud_preset
     from backend.core.llm_providers import LLMProviderFactory, ProviderType
     from backend.core.provider_endpoint import (
@@ -282,10 +283,12 @@ def create_provider_for_backup(candidate: BackupCandidate):
     elif raw_provider == 'gemini':
         ptype = ProviderType.GEMINI
         extra_kwargs['base_url'] = _resolve_gemini_backup_base_url(base_url)
+    elif raw_provider == 'anthropic' and (not base_url or is_official_anthropic('anthropic', base_url)):
+        ptype = ProviderType.ANTHROPIC
     elif raw_provider == 'siliconflow' and not base_url and not extra_kwargs:
         ptype = ProviderType.SILICONFLOW
     else:
-        # OpenAI, cloud presets, local servers, compatible gateways, and Anthropic (OpenAI-compat /v1)
+        # OpenAI, cloud presets, local servers, compatible gateways, and relays that serve Claude
         # all execute through OpenAIProvider with normalized base URLs.
         ptype = ProviderType.OPENAI
         locked = locked_chat_url(raw_provider, base_url)

@@ -132,7 +132,7 @@ class Connection(CustomRequestOptions):
     @classmethod
     def provider_supported(cls, value):
         from backend.core.cloud_presets import CLOUD_PRESETS
-        if value not in {'dashscope', 'openai', 'chatgpt_subscription', 'compatible', 'gemini', 'siliconflow', 'ollama', 'lmstudio', *CLOUD_PRESETS}:
+        if value not in {'dashscope', 'openai', 'chatgpt_subscription', 'compatible', 'gemini', 'anthropic', 'siliconflow', 'ollama', 'lmstudio', *CLOUD_PRESETS}:
             raise ValueError('请选择支持的服务类型；自定义服务请选择 OpenAI 兼容')
         return value
 

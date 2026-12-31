@@ -3470,7 +3470,7 @@
   "folder_edit.uploading": "Enviando {{n}}%",
   "folder_edit.recent": "Vídeos recentes",
   "folder_edit.untitled": "Vídeo",
-  "folder_edit.need_writer": "Escolha um modelo de linguagem para o app escrever roteiros.",
+  "folder_edit.need_writer": "Conecte uma IA para o app escrever roteiros.",
   "folder_edit.need_listening": "Escolha um modelo de voz para o app ouvir seus clipes.",
   "folder_edit.open_settings": "Abrir configurações",
   "folder_edit.stage.queued": "Aguardando",
@@ -3571,5 +3571,15 @@
   "folder_edit.music_own": "Sua música",
   "folder_edit.music_try": "Ouvir",
   "folder_edit.sounds": "Efeitos sonoros nas trocas de cena",
-  "folder_edit.error.music_unusable": "Este arquivo não tem som utilizável. Escolha outro arquivo de música."
+  "folder_edit.error.music_unusable": "Este arquivo não tem som utilizável. Escolha outro arquivo de música.",
+  "folder_edit.writer": "IA que escreve o roteiro",
+  "folder_edit.writer_hint": "Qualquer uma faz o trabalho inteiro.",
+  "folder_edit.antigravity_install": "O Antigravity roda no seu computador pela ferramenta do Google. Abra o PowerShell ou um terminal, cole este comando para instalar, depois execute agy e entre com o Google.",
+  "folder_edit.error.writer_not_connected": "Esta IA não está conectada. Conecte-a nas configurações.",
+  "folder_edit.error.antigravity_missing": "O Antigravity não foi encontrado neste computador.",
+  "folder_edit.error.antigravity_signed_out": "O Antigravity não está conectado à sua conta. Abra o PowerShell ou um terminal, execute agy e entre com o Google.",
+  "folder_edit.error.antigravity_failed": "O Antigravity não conseguiu escrever o roteiro. Tente de novo ou escolha outra IA.",
+  "Claude": "Claude",
+  "Anthropic Claude": "Anthropic Claude",
+  "Anthropic 官方 Claude 接口，地址已预设。": "API oficial do Claude, da Anthropic. O endereço já vem definido."
 }

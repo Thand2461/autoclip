@@ -449,9 +449,9 @@ test('locale routing splits zh and overseas surfaces without breaking saved prov
     assert.equal(state.promotionRegisterUrl('apimart'), null)
     assert.equal(state.promotionSetupChoice(providers.recommendedSetupProviders()), 'api88')
     const groupedEn = catalogView.groupCatalog(catalogView.catalogProviders())
-    assert.equal(groupedEn.recommended.some(item => item.id === 'api88'), true)
+    assert.equal(groupedEn.more.some(item => item.id === 'api88'), true)
     assert.equal(groupedEn.recommended.some(item => item.id === 'apimart'), false)
-    assert.equal(groupedEn.popular.some(item => item.id === 'apimart'), true)
+    assert.equal(groupedEn.more.some(item => item.id === 'apimart'), true)
 
     state.setPromoLocale('ja')
     assert.equal(state.promotionCurrentlyPromoted('apimart'), false)

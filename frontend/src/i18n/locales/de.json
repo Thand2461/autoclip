@@ -3470,7 +3470,7 @@
   "folder_edit.uploading": "Hochladen {{n}} %",
   "folder_edit.recent": "Letzte Videos",
   "folder_edit.untitled": "Video",
-  "folder_edit.need_writer": "Wähle ein Sprachmodell, damit die App Skripte schreiben kann.",
+  "folder_edit.need_writer": "Verbinde eine KI, damit die App Skripte schreiben kann.",
   "folder_edit.need_listening": "Wähle ein Spracherkennungsmodell, damit die App deine Clips hören kann.",
   "folder_edit.open_settings": "Einstellungen öffnen",
   "folder_edit.stage.queued": "Wartet",
@@ -3571,5 +3571,15 @@
   "folder_edit.music_own": "Eigene",
   "folder_edit.music_try": "Anhören",
   "folder_edit.sounds": "Soundeffekte bei Szenenwechseln",
-  "folder_edit.error.music_unusable": "Diese Datei enthält keinen nutzbaren Ton. Wähle eine andere Musikdatei."
+  "folder_edit.error.music_unusable": "Diese Datei enthält keinen nutzbaren Ton. Wähle eine andere Musikdatei.",
+  "folder_edit.writer": "KI für das Skript",
+  "folder_edit.writer_hint": "Jede davon schafft die ganze Arbeit.",
+  "folder_edit.antigravity_install": "Antigravity läuft über Googles eigenes Werkzeug auf deinem Computer. Öffne PowerShell oder ein Terminal, füge diesen Befehl zum Installieren ein, starte dann agy und melde dich bei Google an.",
+  "folder_edit.error.writer_not_connected": "Diese KI ist nicht verbunden. Verbinde sie in den Einstellungen.",
+  "folder_edit.error.antigravity_missing": "Antigravity wurde auf diesem Computer nicht gefunden.",
+  "folder_edit.error.antigravity_signed_out": "Antigravity ist nicht angemeldet. Öffne PowerShell oder ein Terminal, starte agy und melde dich bei Google an.",
+  "folder_edit.error.antigravity_failed": "Antigravity konnte das Skript nicht schreiben. Versuche es erneut oder wähle eine andere KI.",
+  "Claude": "Claude",
+  "Anthropic Claude": "Anthropic Claude",
+  "Anthropic 官方 Claude 接口，地址已预设。": "Offizielle Claude-API von Anthropic. Die Adresse ist voreingestellt."
 }

@@ -709,6 +709,11 @@ async def _discover_from_provider(connection, refresh=False):
                 token = payload.get('nextPageToken')
                 if not token:
                     return raw
+        if connection.provider == 'anthropic':
+            from backend.core.anthropic_transport import native_headers
+            root = endpoint['base_url'].removesuffix('/v1')
+            payload = await model_catalog._http_get_json(root + '/v1/models', headers=native_headers(endpoint['api_key']), params={'limit': 1000})
+            return payload.get('data', [])
         from backend.core.custom_request_options import merge_headers
         headers = merge_headers({'Authorization': 'Bearer ' + endpoint['api_key']} if endpoint['api_key'] else {}, endpoint.get('http_headers'))
         params = {'expand': 'category'} if connection.provider == 'apimart' else None

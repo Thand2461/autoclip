@@ -3470,7 +3470,7 @@
   "folder_edit.uploading": "अपलोड हो रहा है {{n}}%",
   "folder_edit.recent": "हाल के वीडियो",
   "folder_edit.untitled": "वीडियो",
-  "folder_edit.need_writer": "स्क्रिप्ट लिखने के लिए भाषा मॉडल चुनें।",
+  "folder_edit.need_writer": "ऐप स्क्रिप्ट लिख सके, इसके लिए कोई AI कनेक्ट करें।",
   "folder_edit.need_listening": "क्लिप सुनने के लिए स्पीच मॉडल चुनें।",
   "folder_edit.open_settings": "सेटिंग खोलें",
   "folder_edit.stage.queued": "प्रतीक्षा में",
@@ -3571,5 +3571,15 @@
   "folder_edit.music_own": "अपना संगीत",
   "folder_edit.music_try": "सुनें",
   "folder_edit.sounds": "दृश्य बदलने पर ध्वनि प्रभाव",
-  "folder_edit.error.music_unusable": "इस फ़ाइल में इस्तेमाल लायक आवाज़ नहीं है। दूसरी संगीत फ़ाइल चुनें।"
+  "folder_edit.error.music_unusable": "इस फ़ाइल में इस्तेमाल लायक आवाज़ नहीं है। दूसरी संगीत फ़ाइल चुनें।",
+  "folder_edit.writer": "स्क्रिप्ट लिखने वाला AI",
+  "folder_edit.writer_hint": "इनमें से कोई भी पूरा काम कर सकता है।",
+  "folder_edit.antigravity_install": "Antigravity, Google के अपने टूल से आपके कंप्यूटर पर चलता है। PowerShell या टर्मिनल खोलें, इंस्टॉल करने के लिए यह कमांड चिपकाएँ, फिर agy चलाएँ और Google से साइन इन करें।",
+  "folder_edit.error.writer_not_connected": "यह AI कनेक्ट नहीं है। इसे सेटिंग्स में कनेक्ट करें।",
+  "folder_edit.error.antigravity_missing": "इस कंप्यूटर पर Antigravity नहीं मिला।",
+  "folder_edit.error.antigravity_signed_out": "Antigravity में साइन इन नहीं है। PowerShell या टर्मिनल खोलें, agy चलाएँ और Google से साइन इन करें।",
+  "folder_edit.error.antigravity_failed": "Antigravity स्क्रिप्ट नहीं लिख सका। फिर कोशिश करें या दूसरा AI चुनें।",
+  "Claude": "Claude",
+  "Anthropic Claude": "Anthropic Claude",
+  "Anthropic 官方 Claude 接口，地址已预设。": "Anthropic की आधिकारिक Claude API। पता पहले से सेट है।"
 }

@@ -24,6 +24,7 @@ from backend.services.folder_edit import (
     script,
     store,
     stumbles,
+    writers,
 )
 from backend.services.folder_edit.errors import EditError
 from backend.utils.word_timing import write_word_timing
@@ -436,7 +437,7 @@ def test_pictures_cover_the_speaker_and_a_missing_one_does_not_stop_the_video(cl
         def raise_for_status(self): return None
         def iter_content(self, size): return [red.getvalue()]
     monkeypatch.setattr(pictures, "search", found)
-    monkeypatch.setattr(pictures, "_choose", lambda wanted: {"1": 1})
+    monkeypatch.setattr(pictures, "_choose", lambda wanted, check: {"1": 1})
     monkeypatch.setattr(pictures.requests, "get", lambda *a, **k: Response())
     # A person fills the right half, so the headline goes behind them while no picture is shown.
     monkeypatch.setattr(render, "place_headline", lambda *a: (400, True))
@@ -481,9 +482,8 @@ def test_clips_to_video_then_edit_and_render_again(client, tmp_path, monkeypatch
         def call_with_retry(self, prompt, text):
             assert "c1:1" in text
             return json.dumps({"title": "Giá", "scenes": [{"lines": ["c1:2"], "headline": "Rẻ"}, {"lines": ["c1:1"], "headline": ""}]})
-        parse_json_response = staticmethod(json.loads)
     monkeypatch.setattr("backend.core.llm_manager.get_llm_manager", Manager)
-    monkeypatch.setattr(script, "model_name", lambda: "test-model")
+    monkeypatch.setattr(writers, "current", lambda: "test-model")
     monkeypatch.setattr(render.subject_matte, "generate_scene_matte", lambda *a, **k: None)
 
     def finish(job_id):

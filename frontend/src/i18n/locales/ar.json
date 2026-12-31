@@ -3470,7 +3470,7 @@
   "folder_edit.uploading": "جارٍ الرفع {{n}}%",
   "folder_edit.recent": "أحدث الفيديوهات",
   "folder_edit.untitled": "فيديو",
-  "folder_edit.need_writer": "اختر نموذج لغة ليتمكن التطبيق من كتابة النصوص.",
+  "folder_edit.need_writer": "اربط ذكاءً اصطناعيًا ليتمكن التطبيق من كتابة النصوص.",
   "folder_edit.need_listening": "اختر نموذج كلام ليتمكن التطبيق من الاستماع إلى المقاطع.",
   "folder_edit.open_settings": "فتح الإعدادات",
   "folder_edit.stage.queued": "في الانتظار",
@@ -3571,5 +3571,15 @@
   "folder_edit.music_own": "خاصة بك",
   "folder_edit.music_try": "استماع",
   "folder_edit.sounds": "مؤثرات صوتية عند تغيير المشهد",
-  "folder_edit.error.music_unusable": "لا يحتوي هذا الملف على صوت صالح. اختر ملف موسيقى آخر."
+  "folder_edit.error.music_unusable": "لا يحتوي هذا الملف على صوت صالح. اختر ملف موسيقى آخر.",
+  "folder_edit.writer": "الذكاء الاصطناعي الذي يكتب النص",
+  "folder_edit.writer_hint": "أيّ منها ينجز العمل كله.",
+  "folder_edit.antigravity_install": "يعمل Antigravity على جهازك عبر أداة Google نفسها. افتح PowerShell أو الطرفية، والصق هذا الأمر للتثبيت، ثم شغّل agy وسجّل الدخول إلى Google.",
+  "folder_edit.error.writer_not_connected": "هذا الذكاء الاصطناعي غير متصل. اربطه من الإعدادات.",
+  "folder_edit.error.antigravity_missing": "لم يُعثر على Antigravity على هذا الجهاز.",
+  "folder_edit.error.antigravity_signed_out": "لم يُسجَّل الدخول في Antigravity. افتح PowerShell أو الطرفية، وشغّل agy وسجّل الدخول إلى Google.",
+  "folder_edit.error.antigravity_failed": "تعذّر على Antigravity كتابة النص. حاول مجددًا أو اختر ذكاءً اصطناعيًا آخر.",
+  "Claude": "Claude",
+  "Anthropic Claude": "Anthropic Claude",
+  "Anthropic 官方 Claude 接口，地址已预设。": "واجهة Claude الرسمية من Anthropic. العنوان مضبوط مسبقًا."
 }

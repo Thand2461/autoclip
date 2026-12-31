@@ -19,7 +19,7 @@ from PIL import Image, ImageFilter, ImageOps
 
 from backend.core.path_utils import get_data_directory
 
-from . import media
+from . import media, writers
 from .errors import EditError
 
 W, H = 1080, 1920
@@ -191,14 +191,12 @@ Chỉ trả về JSON: {"1": 3, "2": 0}
 """
 
 
-def _choose(wanted: list[tuple[str, str, list[dict[str, Any]]]]) -> dict[str, Any]:
-    from backend.core.llm_manager import get_llm_manager
+def _choose(wanted: list[tuple[str, str, list[dict[str, Any]]]], check: Callable[[], None]) -> dict[str, Any]:
     rows = []
     for n, (line, query, found) in enumerate(wanted, 1):
         rows.append(f"\n## {n}. Câu nói: {line}\nCần tìm: {query}")
         rows += [f"{i}. [{item['kind']}] {item['title']}" for i, item in enumerate(found, 1)]
-    manager = get_llm_manager()
-    answer = manager.parse_json_response(manager.call_with_retry(CHOOSE, "\n".join(rows)))
+    answer = writers.parse(writers.ask(CHOOSE, "\n".join(rows), check))
     return answer if isinstance(answer, dict) else {}
 
 
@@ -224,7 +222,7 @@ def illustrate(scenes: list[dict[str, Any]], folder: Path, report: Callable[[flo
     if results:
         check()
         try:
-            picks = _choose([(line, picture["query"], found) for picture, line, found in results])
+            picks = _choose([(line, picture["query"], found) for picture, line, found in results], check)
         except Exception:
             problem = "picture_choice"
     for n, (picture, _line, found) in enumerate(results, 1):

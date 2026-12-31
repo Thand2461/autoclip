@@ -3470,7 +3470,7 @@
   "folder_edit.uploading": "正在上傳 {{n}}%",
   "folder_edit.recent": "最近的影片",
   "folder_edit.untitled": "影片",
-  "folder_edit.need_writer": "請選擇語言模型，應用程式才能寫腳本。",
+  "folder_edit.need_writer": "請連接一個 AI，應用程式才能寫腳本。",
   "folder_edit.need_listening": "請選擇語音模型，應用程式才能聽懂素材。",
   "folder_edit.open_settings": "開啟設定",
   "folder_edit.stage.queued": "等待中",
@@ -3571,5 +3571,15 @@
   "folder_edit.music_own": "自選",
   "folder_edit.music_try": "試聽",
   "folder_edit.sounds": "轉場音效",
-  "folder_edit.error.music_unusable": "此檔案沒有可用的聲音。請選擇其他音樂檔案。"
+  "folder_edit.error.music_unusable": "此檔案沒有可用的聲音。請選擇其他音樂檔案。",
+  "folder_edit.writer": "寫腳本的 AI",
+  "folder_edit.writer_hint": "任選一個都能完成全部工作。",
+  "folder_edit.antigravity_install": "Antigravity 透過 Google 自己的工具在你的電腦上執行。開啟 PowerShell 或終端機，貼上下面的指令安裝，然後執行 agy 並登入 Google。",
+  "folder_edit.error.writer_not_connected": "這個 AI 尚未連接。請在設定中連接。",
+  "folder_edit.error.antigravity_missing": "在這台電腦上找不到 Antigravity。",
+  "folder_edit.error.antigravity_signed_out": "Antigravity 尚未登入。開啟 PowerShell 或終端機，執行 agy 並登入 Google。",
+  "folder_edit.error.antigravity_failed": "Antigravity 未能寫出腳本。請重試或換一個 AI。",
+  "Claude": "Claude",
+  "Anthropic Claude": "Anthropic Claude",
+  "Anthropic 官方 Claude 接口，地址已预设。": "Anthropic 官方 Claude 介面，位址已預設。"
 }

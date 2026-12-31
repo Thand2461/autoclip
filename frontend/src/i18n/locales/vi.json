@@ -3470,7 +3470,7 @@
   "folder_edit.uploading": "Đang tải lên {{n}}%",
   "folder_edit.recent": "Video gần đây",
   "folder_edit.untitled": "Video",
-  "folder_edit.need_writer": "Hãy chọn model ngôn ngữ để app viết được kịch bản.",
+  "folder_edit.need_writer": "Hãy kết nối một AI để app viết được kịch bản.",
   "folder_edit.need_listening": "Hãy chọn model nhận giọng nói để app nghe được clip.",
   "folder_edit.open_settings": "Mở cài đặt",
   "folder_edit.stage.queued": "Đang chờ",
@@ -3571,5 +3571,15 @@
   "folder_edit.music_own": "Của bạn",
   "folder_edit.music_try": "Nghe thử",
   "folder_edit.sounds": "Tiếng động khi chuyển cảnh",
-  "folder_edit.error.music_unusable": "Tệp này không có âm thanh dùng được. Hãy chọn tệp nhạc khác."
+  "folder_edit.error.music_unusable": "Tệp này không có âm thanh dùng được. Hãy chọn tệp nhạc khác.",
+  "folder_edit.writer": "AI viết kịch bản",
+  "folder_edit.writer_hint": "Chọn AI nào cũng làm được từ đầu đến cuối.",
+  "folder_edit.antigravity_install": "Antigravity chạy trên máy của bạn bằng công cụ của Google. Mở PowerShell hoặc Terminal, dán lệnh dưới đây để cài, sau đó chạy agy và đăng nhập Google.",
+  "folder_edit.error.writer_not_connected": "AI này chưa được kết nối. Hãy kết nối trong cài đặt.",
+  "folder_edit.error.antigravity_missing": "Không tìm thấy Antigravity trên máy này.",
+  "folder_edit.error.antigravity_signed_out": "Antigravity chưa đăng nhập. Mở PowerShell hoặc Terminal, chạy agy và đăng nhập Google.",
+  "folder_edit.error.antigravity_failed": "Antigravity không viết được kịch bản. Hãy thử lại hoặc chọn AI khác.",
+  "Claude": "Claude",
+  "Anthropic Claude": "Anthropic Claude",
+  "Anthropic 官方 Claude 接口，地址已预设。": "API Claude chính thức của Anthropic. Địa chỉ đã được đặt sẵn."
 }

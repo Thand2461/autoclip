@@ -3470,7 +3470,7 @@
   "folder_edit.uploading": "Przesyłanie {{n}}%",
   "folder_edit.recent": "Ostatnie filmy",
   "folder_edit.untitled": "Film",
-  "folder_edit.need_writer": "Wybierz model językowy, aby aplikacja mogła pisać scenariusze.",
+  "folder_edit.need_writer": "Połącz AI, aby aplikacja mogła pisać scenariusze.",
   "folder_edit.need_listening": "Wybierz model mowy, aby aplikacja mogła słuchać klipów.",
   "folder_edit.open_settings": "Otwórz ustawienia",
   "folder_edit.stage.queued": "Oczekuje",
@@ -3571,5 +3571,15 @@
   "folder_edit.music_own": "Własna",
   "folder_edit.music_try": "Posłuchaj",
   "folder_edit.sounds": "Efekty dźwiękowe przy zmianie scen",
-  "folder_edit.error.music_unusable": "Ten plik nie ma użytecznego dźwięku. Wybierz inny plik z muzyką."
+  "folder_edit.error.music_unusable": "Ten plik nie ma użytecznego dźwięku. Wybierz inny plik z muzyką.",
+  "folder_edit.writer": "AI piszące scenariusz",
+  "folder_edit.writer_hint": "Każde z nich wykona całą pracę.",
+  "folder_edit.antigravity_install": "Antigravity działa na Twoim komputerze przez narzędzie Google. Otwórz PowerShell lub terminal, wklej to polecenie, aby je zainstalować, a potem uruchom agy i zaloguj się przez Google.",
+  "folder_edit.error.writer_not_connected": "To AI nie jest połączone. Połącz je w ustawieniach.",
+  "folder_edit.error.antigravity_missing": "Nie znaleziono Antigravity na tym komputerze.",
+  "folder_edit.error.antigravity_signed_out": "Antigravity nie jest zalogowane. Otwórz PowerShell lub terminal, uruchom agy i zaloguj się przez Google.",
+  "folder_edit.error.antigravity_failed": "Antigravity nie napisało scenariusza. Spróbuj ponownie lub wybierz inne AI.",
+  "Claude": "Claude",
+  "Anthropic Claude": "Anthropic Claude",
+  "Anthropic 官方 Claude 接口，地址已预设。": "Oficjalne API Claude od Anthropic. Adres jest już ustawiony."
 }

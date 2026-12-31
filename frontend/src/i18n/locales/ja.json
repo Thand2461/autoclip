@@ -3470,7 +3470,7 @@
   "folder_edit.uploading": "アップロード中 {{n}}%",
   "folder_edit.recent": "最近の動画",
   "folder_edit.untitled": "動画",
-  "folder_edit.need_writer": "台本を書くための言語モデルを選んでください。",
+  "folder_edit.need_writer": "台本を書けるように AI を接続してください。",
   "folder_edit.need_listening": "クリップを聞き取るための音声モデルを選んでください。",
   "folder_edit.open_settings": "設定を開く",
   "folder_edit.stage.queued": "待機中",
@@ -3571,5 +3571,15 @@
   "folder_edit.music_own": "自分の曲",
   "folder_edit.music_try": "試聴",
   "folder_edit.sounds": "場面転換の効果音",
-  "folder_edit.error.music_unusable": "このファイルには使える音声がありません。別の音楽ファイルを選んでください。"
+  "folder_edit.error.music_unusable": "このファイルには使える音声がありません。別の音楽ファイルを選んでください。",
+  "folder_edit.writer": "台本を書く AI",
+  "folder_edit.writer_hint": "どれを選んでも最初から最後まで作れます。",
+  "folder_edit.antigravity_install": "Antigravity は Google のツールを使ってこのパソコンで動きます。PowerShell またはターミナルを開き、次のコマンドを貼り付けてインストールしてから、agy を実行して Google にログインしてください。",
+  "folder_edit.error.writer_not_connected": "この AI は接続されていません。設定で接続してください。",
+  "folder_edit.error.antigravity_missing": "このパソコンに Antigravity が見つかりません。",
+  "folder_edit.error.antigravity_signed_out": "Antigravity にログインしていません。PowerShell またはターミナルで agy を実行し、Google にログインしてください。",
+  "folder_edit.error.antigravity_failed": "Antigravity が台本を書けませんでした。もう一度試すか、別の AI を選んでください。",
+  "Claude": "Claude",
+  "Anthropic Claude": "Anthropic Claude",
+  "Anthropic 官方 Claude 接口，地址已预设。": "Anthropic 公式の Claude API。アドレスは設定済みです。"
 }

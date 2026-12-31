@@ -119,8 +119,8 @@ test('an out of service sponsor is not upsold, and an existing provider stays li
   assert.equal(providers.PROVIDERS.apimart === undefined, false)
   const grouped = catalog.groupCatalog(catalog.catalogProviders())
   assert.equal(grouped.recommended.some(item => item.id === 'apimart'), false)
-  assert.equal(grouped.popular.some(item => item.id === 'apimart'), true)
-  assert.equal(grouped.popular.some(item => item.id === 'infistar') || grouped.recommended.some(item => item.id === 'infistar'), true)
+  assert.equal(grouped.more.some(item => item.id === 'apimart'), true)
+  assert.equal(grouped.more.some(item => item.id === 'infistar'), true)
   assert.equal(promoNotice(state), '暂停')
 })
 

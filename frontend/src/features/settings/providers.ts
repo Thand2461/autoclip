@@ -3,7 +3,7 @@ import { compareRecommended, pickerBucket, qualityFor, type LatencyTier, type Su
 import { getCatalog, getProvider } from './providerPresets'
 import { PACKAGED_ACTIVE, isTrustedSponsorId, promotionCurrentlyPromoted, promotionDelisted, promotionEligible, promotionPinnedTop, promotionRank, readDynamicProviders } from './sponsorPromoState'
 
-export type ProviderKey = 'dashscope' | 'openai' | 'compatible' | 'infistar' | 'api88' | 'apimart' | 'cometapi' | 'novita' | 'poyo' | 'gemini' | 'deepseek' | 'seed' | 'kimi' | 'glm' | 'grok' | 'ollama' | 'lmstudio'
+export type ProviderKey = 'dashscope' | 'openai' | 'compatible' | 'infistar' | 'api88' | 'apimart' | 'cometapi' | 'novita' | 'poyo' | 'gemini' | 'anthropic' | 'deepseek' | 'seed' | 'kimi' | 'glm' | 'grok' | 'ollama' | 'lmstudio'
 type LocalPreset = { baseUrl: string; defaultModel: string; docsUrl: string; app: string; contextHint: string; success_tier?: SuccessTier; latency_tier?: LatencyTier; caveat_key?: string }
 type CloudPreset = { baseUrl: string; defaultModel: string; success_tier?: SuccessTier; latency_tier?: LatencyTier; caveat_key?: string }
 export type SponsorId = 'infistar' | 'api88' | 'apimart' | 'cometapi' | 'novita' | 'poyo'
@@ -30,7 +30,7 @@ function measuredFields(id: string): { success_tier?: SuccessTier; latency_tier?
 
 const UI_KEYS: ProviderKey[] = [
   'dashscope', 'openai', 'compatible', 'api88', 'infistar', 'apimart', 'cometapi', 'novita', 'poyo',
-  'gemini', 'deepseek', 'seed', 'kimi', 'glm', 'grok',
+  'anthropic', 'gemini', 'deepseek', 'seed', 'kimi', 'glm', 'grok',
   'ollama', 'lmstudio',
 ]
 

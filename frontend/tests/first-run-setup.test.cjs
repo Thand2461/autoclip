@@ -76,8 +76,14 @@ function renderFirstRun() {
     },
     './firstRunGuidance': loadTs('firstRunGuidance.ts'),
   }).default
-  const render = () => { cursor = 0; return FirstRun({}) }
-  return { events, links, navigations, store, providers, render }
+  const once = () => { cursor = 0; return FirstRun({}) }
+  // Providers other than the three main AIs are folded away; most cases here are about them.
+  const render = () => {
+    const others = flatten(once()).find(n => n?.props?.['data-testid'] === 'setup-other-providers')
+    if (others && !others.props['aria-expanded']) others.props.onClick()
+    return once()
+  }
+  return { once, events, links, navigations, store, providers, render }
 }
 
 function radios(nodes) {
@@ -88,7 +94,21 @@ function textOf(node) {
   return flatten(node).filter(item => typeof item === 'string').join('')
 }
 
-test('first-run chooser defaults to APIMart, opens its register URL, and never pastes the clipboard', () => {
+test('first-run offers ChatGPT, Claude and Gemini and folds every other provider away', () => {
+  const { store, links, once } = renderFirstRun()
+  const nodes = flatten(once())
+  assert.equal(radios(nodes).length, 0)
+  const main = nodes.filter(n => n?.props?.['data-main-ai'])
+  assert.deepEqual(main.map(n => n.props['data-main-ai']), ['openai', 'anthropic', 'gemini'])
+  assert.match(textOf(main[0]), /ChatGPT/)
+  Object.assign(store, { lists: {}, listErrors: {}, busy: {}, keyHints: {} })
+  main[1].props.onClick()
+  assert.equal(store.settings.connections[0].provider, 'anthropic')
+  assert.equal(links.length, 0)
+  assert.equal(flatten(once()).find(n => n?.props?.title).props.title, '连接 Claude')
+})
+
+test('unfolded first-run chooser defaults to APIMart, opens its register URL, and never pastes the clipboard', () => {
   const { events, links, navigations, store, providers, render } = renderFirstRun()
   const nodes = flatten(render())
   const dialog = nodes.find(n => n?.props?.title)
@@ -237,6 +257,7 @@ async function mountFirstRun() {
   document.body.appendChild(host)
   const root = createRoot(host)
   await act(async () => { root.render(React.createElement(FirstRun, { openRequest: 1 })) })
+  await act(async () => { host.querySelector('[data-testid="setup-other-providers"]').click() })
   return {
     window, previous, host, root, links, calls, store, state, act,
     close: async () => {

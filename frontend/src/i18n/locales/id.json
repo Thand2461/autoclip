@@ -3470,7 +3470,7 @@
   "folder_edit.uploading": "Mengunggah {{n}}%",
   "folder_edit.recent": "Video terbaru",
   "folder_edit.untitled": "Video",
-  "folder_edit.need_writer": "Pilih model bahasa agar aplikasi bisa menulis naskah.",
+  "folder_edit.need_writer": "Hubungkan sebuah AI agar aplikasi bisa menulis naskah.",
   "folder_edit.need_listening": "Pilih model suara agar aplikasi bisa mendengarkan klip.",
   "folder_edit.open_settings": "Buka pengaturan",
   "folder_edit.stage.queued": "Menunggu",
@@ -3571,5 +3571,15 @@
   "folder_edit.music_own": "Milik Anda",
   "folder_edit.music_try": "Dengarkan",
   "folder_edit.sounds": "Efek suara saat pergantian adegan",
-  "folder_edit.error.music_unusable": "File ini tidak memiliki suara yang dapat digunakan. Pilih file musik lain."
+  "folder_edit.error.music_unusable": "File ini tidak memiliki suara yang dapat digunakan. Pilih file musik lain.",
+  "folder_edit.writer": "AI penulis naskah",
+  "folder_edit.writer_hint": "Yang mana pun bisa mengerjakan semuanya.",
+  "folder_edit.antigravity_install": "Antigravity berjalan di komputer Anda lewat alat dari Google. Buka PowerShell atau terminal, tempel perintah ini untuk memasang, lalu jalankan agy dan masuk dengan Google.",
+  "folder_edit.error.writer_not_connected": "AI ini belum terhubung. Hubungkan di pengaturan.",
+  "folder_edit.error.antigravity_missing": "Antigravity tidak ditemukan di komputer ini.",
+  "folder_edit.error.antigravity_signed_out": "Antigravity belum masuk. Buka PowerShell atau terminal, jalankan agy dan masuk dengan Google.",
+  "folder_edit.error.antigravity_failed": "Antigravity tidak bisa menulis naskah. Coba lagi atau pilih AI lain.",
+  "Claude": "Claude",
+  "Anthropic Claude": "Anthropic Claude",
+  "Anthropic 官方 Claude 接口，地址已预设。": "API Claude resmi dari Anthropic. Alamat sudah diatur."
 }

@@ -3,6 +3,7 @@ from typing import Dict, List
 
 from backend.core import gemini_transport  # noqa: F401
 from backend.core.failure_logging import failure_logger
+from backend.core.llm_providers_parts.anthropic import AnthropicProvider  # noqa: F401
 from backend.core.llm_providers_parts.base import (  # noqa: F401
     LLMProvider,
     LLMResponse,
@@ -98,6 +99,7 @@ class LLMProviderFactory:
         ProviderType.OPENAI: OpenAIProvider,
         ProviderType.CHATGPT_SUBSCRIPTION: ChatGPTSubscriptionProvider,
         ProviderType.GEMINI: GeminiProvider,
+        ProviderType.ANTHROPIC: AnthropicProvider,
         ProviderType.SILICONFLOW: SiliconFlowProvider,
     }
 

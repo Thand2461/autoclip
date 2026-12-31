@@ -18,7 +18,7 @@ test('the shared JSON lists 44 providers in the four product groups', () => {
     return acc
   }, {})
   assert.equal(Object.keys(catalog.providers).length, 44)
-  assert.deepEqual(groups, { recommended: 1, popular: 15, local: 4, more: 24 })
+  assert.deepEqual(groups, { recommended: 1, popular: 16, local: 4, more: 23 })
 })
 
 test('current settings dropdown still reads addresses and defaults from the JSON', () => {

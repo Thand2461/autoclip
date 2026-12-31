@@ -42,26 +42,21 @@ test('B2: catalog analysis switching preserves explicit bindings and follows onl
   }
 })
 
-test('catalog lists all 44 presets in the four product groups', () => {
+// Azure, Bedrock and Vertex have no preset address, so this stands for a provider the app can only link to.
+const guideOnly = { ...view.catalogPreset('groq'), id: 'guide-only', protocol: 'bedrock-converse' }
+
+test('catalog shows the main AIs first, keeps local listening, and folds the rest', () => {
   const rows = view.catalogProviders()
   assert.equal(rows.length, 44)
   const groups = view.groupCatalog(rows)
-  assert.equal(groups.recommended.length, 3)
-  assert.equal(groups.popular.length, 13)
-  assert.equal(groups.local.length, 4)
-  assert.equal(groups.more.length, 24)
-  assert.equal(groups.recommended.map(row => row.id).join(','), 'deepseek,dashscope,apimart')
-  assert.equal(groups.popular[0].id, 'chatgpt_subscription')
-  assert.equal(view.connectKind(groups.popular[0]), 'oauth_subscription')
-  assert.equal(groups.popular.some(row => row.id === 'api88'), true)
-  assert.equal(groups.popular.some(row => row.id === 'infistar'), true)
-  assert.equal(groups.popular.some(row => row.id === 'cometapi'), true)
-  assert.equal(groups.popular.some(row => row.id === 'novita'), true)
-  assert.equal(groups.popular.some(row => row.id === 'poyo'), true)
-  assert.equal(groups.recommended.some(row => row.success_tier === 'low'), false)
-  assert.equal(groups.popular.some(row => row.id === 'gemini' && row.success_tier === 'low'), true)
-  assert.equal(groups.popular.some(row => row.id === 'openai' && row.success_tier === 'low'), true)
-  assert.equal(groups.local.some(row => row.id === 'ollama'), true)
+  assert.deepEqual(Array.from(groups.recommended, row => row.id), ['chatgpt_subscription', 'openai', 'anthropic', 'gemini'])
+  assert.equal(view.connectKind(groups.recommended[0]), 'oauth_subscription')
+  assert.deepEqual(Array.from(groups.local, row => row.id).sort(), ['sensevoice', 'whisper'])
+  assert.equal(groups.popular.length, 0)
+  assert.equal(groups.more.length, 38)
+  for (const id of ['deepseek', 'dashscope', 'apimart', 'api88', 'infistar', 'cometapi', 'novita', 'poyo', 'ollama']) {
+    assert.equal(groups.more.some(row => row.id === id), true, id)
+  }
 })
 
 test('search matches display names and capability filter hides other types', () => {
@@ -104,7 +99,7 @@ test('unconnected presets stay visible and point at configure / compatible / gui
   assert.equal(view.catalogPreset('apimart').base_url, 'https://api.apimart.ai/v1')
   assert.equal(view.catalogPreset('apimart').docs_url, 'https://go.apimart.ai/tw-autoclip')
   assert.equal(view.connectKind(view.catalogPreset('siliconflow')), 'compatible')
-  assert.equal(view.connectKind(view.catalogPreset('anthropic')), 'guide')
+  assert.equal(view.connectKind(view.catalogPreset('anthropic')), 'legacy')
   assert.equal(view.connectKind(view.catalogPreset('whisper')), 'local_asr')
 })
 
@@ -137,7 +132,7 @@ test('opening a catalog provider creates a draft without treating an empty key a
   assert.equal(draft.base_url, catalog.providers.siliconflow.base_url)
   assert.equal(settings.connections.length, 0)
   assert.equal(view.isCatalogConnected(settings, view.catalogPreset('siliconflow')), false)
-  assert.equal(view.catalogDraftConnection(view.catalogPreset('anthropic')), undefined)
+  assert.equal(view.catalogDraftConnection(guideOnly), undefined)
   const created = view.ensureCatalogConnection(settings, view.catalogPreset('siliconflow'), undefined, () => 'conn-sf')
   assert.equal(created.changed, true)
   assert.equal(created.connection.provider, 'compatible')
@@ -214,7 +209,7 @@ test('unmatched custom gateways stay repairable and do not attach to a catalog p
 
 test('guide-only providers do not write a connection', () => {
   const settings = blank()
-  const result = view.ensureCatalogConnection(settings, view.catalogPreset('anthropic'))
+  const result = view.ensureCatalogConnection(settings, guideOnly)
   assert.equal(result.changed, false)
   assert.equal(result.connection, undefined)
   assert.equal(result.settings.connections.length, 0)
@@ -557,7 +552,7 @@ test('cloud sponsor pinned_top (order <= 0) promotes sponsor ahead of DeepSeek/D
     assert.ok(defaultApplied)
     stateMod.setPromoLocale('zh')
     stateMod.writePromoSnapshot(defaultApplied)
-    const defaultIds = catalogView.groupCatalog(catalogView.catalogProviders()).recommended.map(r => r.id)
+    const defaultIds = catalogView.groupCatalog(catalogView.catalogProviders()).more.map(r => r.id)
     assert.equal(defaultIds.slice(0, 4).join(','), 'deepseek,dashscope,modelgo,apimart')
     assert.equal(providersMod.recommendedSetupProviders().slice(0, 4).join(','), 'deepseek,dashscope,modelgo,apimart')
 
@@ -581,12 +576,12 @@ test('cloud sponsor pinned_top (order <= 0) promotes sponsor ahead of DeepSeek/D
     assert.ok(pinnedApplied)
     stateMod.setPromoLocale('zh')
     stateMod.writePromoSnapshot(pinnedApplied)
-    const zhPinnedIds = catalogView.groupCatalog(catalogView.catalogProviders()).recommended.map(r => r.id)
+    const zhPinnedIds = catalogView.groupCatalog(catalogView.catalogProviders()).more.map(r => r.id)
     assert.equal(zhPinnedIds.slice(0, 4).join(','), 'modelgo,deepseek,dashscope,apimart')
     assert.equal(providersMod.recommendedSetupProviders().slice(0, 4).join(','), 'modelgo,deepseek,dashscope,apimart')
 
     stateMod.setPromoLocale('en')
-    const enIds = catalogView.groupCatalog(catalogView.catalogProviders()).recommended.map(r => r.id)
+    const enIds = catalogView.groupCatalog(catalogView.catalogProviders()).more.map(r => r.id)
     assert.equal(enIds.slice(0, 3).join(','), 'deepseek,dashscope,modelgo')
 
     // 3. Invalid pinned_top (unknown id or 'other') fails closed.

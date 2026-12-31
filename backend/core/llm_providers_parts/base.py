@@ -19,6 +19,7 @@ class ProviderType(Enum):
     OPENAI = "openai"  # OpenAI
     CHATGPT_SUBSCRIPTION = "chatgpt_subscription"  # Sign in with ChatGPT 订阅
     GEMINI = "gemini"  # Google Gemini
+    ANTHROPIC = "anthropic"  # Claude
     SILICONFLOW = "siliconflow"  # 硅基流动
 
 

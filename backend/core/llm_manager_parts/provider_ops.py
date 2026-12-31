@@ -44,10 +44,13 @@ def initialize_provider(mgr: Any) -> None:
         else:
             api_key = mgr._get_api_key_for_provider(provider_type)
         provider_kwargs = mgr._get_provider_kwargs(provider_type)
+        from backend.core.anthropic_transport import is_official_anthropic
         from backend.core.gemini_transport import is_official_gemini
 
         if is_official_gemini(mgr.settings.get("connection_provider"), provider_kwargs.get("base_url", "")):
             provider_type = ProviderType.GEMINI
+        elif is_official_anthropic(mgr.settings.get("connection_provider"), provider_kwargs.get("base_url", "")):
+            provider_type = ProviderType.ANTHROPIC
 
         if (
             api_key
@@ -235,6 +238,7 @@ def get_provider_display_name(provider_type: ProviderType) -> str:
         ProviderType.OPENAI: "OpenAI / 兼容接口",
         ProviderType.CHATGPT_SUBSCRIPTION: "ChatGPT 订阅",
         ProviderType.GEMINI: "Google Gemini",
+        ProviderType.ANTHROPIC: "Claude",
         ProviderType.SILICONFLOW: "硅基流动",
     }
     return display_names.get(provider_type, provider_type.value)

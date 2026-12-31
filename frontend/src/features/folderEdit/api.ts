@@ -93,11 +93,20 @@ export interface EditJob extends EditSummary {
 }
 export interface Readiness { writer: string | null; listening: boolean; weak_model: string | null; pictures: 'pexels' | 'openverse' }
 
+export type WriterId = 'chatgpt' | 'claude' | 'gemini' | 'antigravity'
+export interface Writers {
+  active: WriterId | null
+  name: string | null
+  writers: { id: WriterId; state: 'ready' | 'missing' | 'signed_out' }[]
+}
+
 const url = (path = '') => buildApiUrl(`/folder-edits${path}`)
 const headers = () => ({ headers: apiTokenHeaders() })
 
 export const folderEditApi = {
   readiness: async () => (await axios.get<Readiness>(url('/readiness'), headers())).data,
+  writers: async () => (await axios.get<Writers>(url('/writers'), headers())).data,
+  chooseWriter: async (writer: WriterId) => (await axios.put<Writers>(url('/writer'), { writer }, headers())).data,
   list: async () => (await axios.get<EditSummary[]>(url(), headers())).data,
   get: async (id: string) => (await axios.get<EditJob>(url(`/${id}`), headers())).data,
   create: async (form: FormData, onProgress: (percent: number) => void) =>

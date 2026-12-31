@@ -20,8 +20,8 @@ from backend.services.folder_edit import (
     pictures,
     render,
     runner,
-    script,
     store,
+    writers,
 )
 from backend.services.folder_edit.errors import EditError
 
@@ -117,6 +117,10 @@ class Scene(BaseModel):
         return self
 
 
+class Writer(BaseModel):
+    writer: Literal["chatgpt", "claude", "gemini", "antigravity"]
+
+
 class PictureKey(BaseModel):
     key: str = Field(default="", max_length=200)
 
@@ -165,9 +169,24 @@ def readiness():
     else:
         listening = whisper_runtime.is_installed() or sensevoice_runtime.status().get("status") == "ready"
     model = runner.whisper_model()
-    return {"writer": script.model_name(), "listening": listening,
+    return {"writer": writers.current(), "listening": listening,
             # Small Whisper models get many Vietnamese words wrong, and the script is built from those words.
             "weak_model": model if listening and model in ("tiny", "base", "small") else None, "pictures": pictures.source()}
+
+
+@router.get("/writers")
+def list_writers():
+    """The AIs that can write the script, which are set up and which one is in use."""
+    return writers.overview()
+
+
+@router.put("/writer")
+def choose_writer(body: Writer):
+    try:
+        writers.choose(body.writer)
+    except EditError as exc:
+        raise HTTPException(422, {"code": exc.code}) from None
+    return writers.overview()
 
 
 @router.put("/picture-source")
