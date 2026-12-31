@@ -143,6 +143,8 @@ def test_clips_to_video_then_edit_and_render_again(client, tmp_path, monkeypatch
                     "-f", "lavfi", "-i", "sine=f=300:d=5", "-pix_fmt", "yuv420p", "-c:a", "aac", str(video)], check=True)
     _srt(tmp_path / "a.srt", [(0, 2, "Giá bao nhiêu?"), (2, 4, "Năm mươi nghìn thôi nhé.")])
 
+    (tmp_path / "b.mp4").write_bytes(video.read_bytes() + b"\0\0\0\x0cfreecopy")  # same clip, different bytes
+
     class Manager:
         def call_with_retry(self, prompt, text):
             assert "c1:1" in text
@@ -161,7 +163,7 @@ def test_clips_to_video_then_edit_and_render_again(client, tmp_path, monkeypatch
             time.sleep(0.2)
         raise AssertionError("still running")
 
-    files = [("files", (name, (tmp_path / src).read_bytes())) for name, src in (("x/a.mp4", "a.mp4"), ("x/a.srt", "a.srt"), ("x/b.mp4", "a.mp4"), ("x/n.txt", "a.srt"))]
+    files = [("files", (name, (tmp_path / src).read_bytes())) for name, src in (("x/a.mp4", "a.mp4"), ("x/a.srt", "a.srt"), ("x/b.mp4", "b.mp4"), ("x/n.txt", "a.srt"))]
     job = finish(client.post("/folder-edits", files=files, data={"options": json.dumps({"target_seconds": 10})}).json()["id"])
     assert [clip["skipped"] for clip in job["clips"]] == [None, "duplicate", "not_video"]
     path = store.directory(job["id"]) / "final.mp4"

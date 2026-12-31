@@ -50,11 +50,7 @@ def probe(path: Path) -> dict[str, Any] | None:
 
 
 def digest(path: Path) -> str:
-    value = hashlib.sha256()
-    with path.open("rb") as source:
-        while chunk := source.read(1 << 20):
-            value.update(chunk)
-    return value.hexdigest()
+    return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
 def extract_wav(video: Path, wav: Path) -> None:

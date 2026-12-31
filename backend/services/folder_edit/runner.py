@@ -11,7 +11,7 @@ from typing import Any
 from backend.core.failure_logging import failure_logger
 
 from . import drive, media, render, script, store
-from .errors import Cancelled, EditError
+from .errors import Cancelled, EditError, reason
 
 logger = failure_logger(__name__)
 _executor = ThreadPoolExecutor(1, thread_name_prefix="folder-edit")
@@ -100,6 +100,7 @@ def _collect(folder: Path, report, check) -> list[dict[str, Any]]:
     names = store.get(folder.name).get("names", {})
     files = sorted(path for path in (folder / "clips").iterdir() if path.suffix.lower() not in (".srt", ".part"))
     clips, seen = [], {}
+    (folder / "work").mkdir(exist_ok=True)
     for i, path in enumerate(files):
         check()
         info = media.probe(path)
@@ -110,9 +111,13 @@ def _collect(folder: Path, report, check) -> list[dict[str, Any]]:
             clip.update(duration=info["duration"], skipped="no_audio")
         else:
             clip.update(duration=info["duration"], width=info["width"], height=info["height"])
-            key = media.digest(path)
+            # Compare the sound: a second export or re-upload of a clip can differ in a few header bytes.
+            wav = folder / "work" / f"{clip['id']}.wav"
+            media.extract_wav(path, wav)
+            key = media.digest(wav)
             if key in seen:
                 clip["skipped"] = "duplicate"
+                wav.unlink()
             else:
                 seen[key] = True
                 clip["burned_captions"] = burned_subtitles.has_burned_subtitles(path, info["duration"])
@@ -127,19 +132,16 @@ def _listen(job_id: str, folder: Path, report, check) -> None:
     from backend.utils.speech_recognizer import generate_subtitle_for_video
     clips = store.get(job_id)["clips"]
     todo = [clip for clip in clips if clip["skipped"] is None and clip["lines"] is None]
-    (folder / "work").mkdir(exist_ok=True)
     for i, clip in enumerate(todo):
         check()
         video, wav = folder / "clips" / clip["file"], folder / "work" / f"{clip['id']}.wav"
-        media.extract_wav(video, wav)
         srt = video.with_suffix(".srt")
         if not srt.is_file():
             srt = folder / "work" / f"{clip['id']}.srt"
             try:
                 srt = Path(generate_subtitle_for_video(wav, output_path=srt))
             except Exception as exc:
-                from backend.core.llm_telemetry import sanitize_exception_text
-                raise EditError("listen_failed", sanitize_exception_text(exc)[:300]) from exc
+                raise EditError("listen_failed", reason(exc)) from exc
         clip["lines"] = media.read_lines(srt, media.loudness(wav), clip["duration"])
         if not clip["lines"]:
             clip["skipped"] = "no_speech"

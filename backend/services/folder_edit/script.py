@@ -5,7 +5,7 @@ import json
 import uuid
 from typing import Any
 
-from .errors import EditError
+from .errors import EditError, reason
 
 MAX_TRANSCRIPT_CHARS = 150_000
 
@@ -106,8 +106,7 @@ def write(clips: list[dict[str, Any]], target: int, note: str = "") -> dict[str,
         except Exception as exc:
             if best:
                 break
-            from backend.core.llm_telemetry import sanitize_exception_text
-            raise EditError("model_failed", sanitize_exception_text(exc)[:300]) from exc
+            raise EditError("model_failed", reason(exc)) from exc
         try:
             script = build(manager.parse_json_response(reply), clips)
         except (EditError, ValueError):
