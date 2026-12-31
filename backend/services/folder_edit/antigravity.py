@@ -90,8 +90,8 @@ def ask(text: str, check: Callable[[], None] = lambda: None) -> str:
             if process.poll() is None:
                 process.kill()
                 process.communicate()
+    if process.returncode and "authentication" in problem.lower():
+        raise EditError("antigravity_signed_out")
     if process.returncode and '"result"' not in output:
-        if "authentic" in problem.lower() or "sign in" in problem.lower():
-            raise EditError("antigravity_signed_out")
         raise EditError("antigravity_failed", problem.strip()[-300:])
     return _answer(output)

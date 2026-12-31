@@ -18,7 +18,9 @@ sys.stdout.reconfigure(encoding="utf-8"); sys.stdin.reconfigure(encoding="utf-8"
 if sys.argv[1:] == ["login", "--status"]:
     sys.exit(int(os.environ.get("AGY_SIGNED_OUT", "0")))
 if os.environ.get("AGY_SIGNED_OUT"):
-    sys.exit("Error: authentication required")
+    # What agy 1.6.7 does: the reason on stderr, and a result event as well.
+    print(json.dumps({"event": "result", "result": {"status": "ERROR", "response": "", "error": "authentication failed or timed out"}}))
+    sys.exit("Error: authentication required. Run 'agy login' or 'agy' to log in, then retry.")
 time.sleep(float(os.environ.get("AGY_SLEEP", "0")))
 assert "--output-format" in sys.argv and not os.listdir(".")
 sent = json.loads(sys.stdin.readline())
