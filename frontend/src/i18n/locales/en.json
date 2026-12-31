@@ -3537,5 +3537,12 @@
   "folder_edit.error.picture_unreachable": "Could not reach the picture library. Check your connection and try again.",
   "folder_edit.error.picture_unusable": "This picture file cannot be used. Choose another one.",
   "folder_edit.error.picture_expired": "These search results are out of date. Search again.",
-  "folder_edit.weak_listening": "The {{model}} speech model often mishears words. Use large-v3-turbo for a more accurate script."
+  "folder_edit.weak_listening": "The {{model}} speech model often mishears words. Use large-v3-turbo for a more accurate script.",
+  "folder_edit.music_calm": "Calm",
+  "folder_edit.music_bright": "Bright",
+  "folder_edit.music_drive": "Driving",
+  "folder_edit.music_own": "Your own",
+  "folder_edit.music_try": "Listen",
+  "folder_edit.sounds": "Sound effects at scene changes",
+  "folder_edit.error.music_unusable": "This file has no usable sound. Choose another music file."
 }

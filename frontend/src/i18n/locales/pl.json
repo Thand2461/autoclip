@@ -3537,5 +3537,12 @@
   "folder_edit.error.picture_unreachable": "Nie można połączyć się z bazą obrazów. Sprawdź połączenie i spróbuj ponownie.",
   "folder_edit.error.picture_unusable": "Nie można użyć tego pliku obrazu. Wybierz inny.",
   "folder_edit.error.picture_expired": "Te wyniki są nieaktualne. Wyszukaj ponownie.",
-  "folder_edit.weak_listening": "Model mowy {{model}} często źle rozpoznaje słowa. Użyj large-v3-turbo, aby scenariusz był dokładniejszy."
+  "folder_edit.weak_listening": "Model mowy {{model}} często źle rozpoznaje słowa. Użyj large-v3-turbo, aby scenariusz był dokładniejszy.",
+  "folder_edit.music_calm": "Spokojna",
+  "folder_edit.music_bright": "Radosna",
+  "folder_edit.music_drive": "Energiczna",
+  "folder_edit.music_own": "Własna",
+  "folder_edit.music_try": "Posłuchaj",
+  "folder_edit.sounds": "Efekty dźwiękowe przy zmianie scen",
+  "folder_edit.error.music_unusable": "Ten plik nie ma użytecznego dźwięku. Wybierz inny plik z muzyką."
 }

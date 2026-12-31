@@ -130,7 +130,7 @@ def _collect(folder: Path, report, check) -> list[dict[str, Any]]:
         elif not info["has_audio"]:
             clip.update(duration=info["duration"], skipped="no_audio")
         else:
-            clip.update(duration=info["duration"], width=info["width"], height=info["height"])
+            clip.update(duration=info["duration"], width=info["width"], height=info["height"], hdr=info["hdr"])
             # Compare the sound: a second export or re-upload of a clip can differ in a few header bytes.
             wav = folder / "work" / f"{clip['id']}.wav"
             media.extract_wav(path, wav)

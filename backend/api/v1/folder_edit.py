@@ -11,7 +11,15 @@ from fastapi import APIRouter, File, Form, HTTPException, Query, UploadFile
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field, ValidationError, model_validator
 
-from backend.services.folder_edit import drive, pictures, runner, script, store
+from backend.services.folder_edit import (
+    drive,
+    media,
+    pictures,
+    render,
+    runner,
+    script,
+    store,
+)
 from backend.services.folder_edit.errors import EditError
 
 router = APIRouter(prefix="/folder-edits")
@@ -27,6 +35,8 @@ class Options(BaseModel):
     cut_stumbles: bool = True
     pictures: bool = True
     zoom: bool = True
+    music: Literal["off", "calm", "bright", "drive", "own"] = "calm"
+    sounds: bool = True
 
 
 class Cut(BaseModel):
@@ -142,6 +152,11 @@ def picture_search(q: str = Query(min_length=1, max_length=80)):
         raise HTTPException(502, {"code": exc.code}) from None
 
 
+@router.get("/sounds/{name}")
+def built_in_music(name: Literal["calm", "bright", "drive"]):
+    return FileResponse(render.SOUNDS / f"music-{name}.ogg", media_type="audio/ogg")
+
+
 @router.get("")
 def list_edits():
     return [_summary(job) for job in store.list_jobs()]
@@ -189,10 +204,11 @@ async def create_edit(
             names[stored] = original.name
         if music is not None and music.filename:
             await _save(music, folder / "music")
+            parsed.music = "own"
     except BaseException:
         store.delete(job["id"])
         raise
-    store.update(job["id"], names=names, note=note)
+    store.update(job["id"], names=names, note=note, options=parsed.model_dump())
     runner.start(job["id"], note=note)
     return store.get(job["id"])
 
@@ -289,6 +305,22 @@ async def upload_picture(job_id: str, file: UploadFile = File()):
         raise HTTPException(422, {"code": exc.code}) from None
     finally:
         raw.unlink(missing_ok=True)
+
+
+@router.post("/{job_id}/music")
+async def upload_music(job_id: str, file: UploadFile = File()):
+    """Own background music. It is used when the ``music`` option is ``own``."""
+    _idle(job_id)
+    folder = store.directory(job_id)
+    temp = folder / f"music-{uuid.uuid4().hex[:8]}.part"
+    try:
+        await _save(file, temp)
+        if not await asyncio.to_thread(media.has_sound, temp):
+            raise HTTPException(422, {"code": "music_unusable"})
+        temp.replace(folder / "music")
+    finally:
+        temp.unlink(missing_ok=True)
+    return {"ok": True}
 
 
 @router.get("/{job_id}/pictures/{name}")

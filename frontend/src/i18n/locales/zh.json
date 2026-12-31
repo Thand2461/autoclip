@@ -3537,5 +3537,12 @@
   "folder_edit.error.picture_unreachable": "无法连接图库。请检查网络后重试。",
   "folder_edit.error.picture_unusable": "无法使用此图片文件。请选择其他文件。",
   "folder_edit.error.picture_expired": "搜索结果已过期。请重新查找。",
-  "folder_edit.weak_listening": "语音模型 {{model}} 经常听错。请使用 large-v3-turbo，让脚本更准确。"
+  "folder_edit.weak_listening": "语音模型 {{model}} 经常听错。请使用 large-v3-turbo，让脚本更准确。",
+  "folder_edit.music_calm": "舒缓",
+  "folder_edit.music_bright": "明快",
+  "folder_edit.music_drive": "动感",
+  "folder_edit.music_own": "自选",
+  "folder_edit.music_try": "试听",
+  "folder_edit.sounds": "转场音效",
+  "folder_edit.error.music_unusable": "此文件没有可用的声音。请选择其他音乐文件。"
 }

@@ -70,7 +70,7 @@ const NewEdit: React.FC = () => {
     const form = new FormData()
     files.forEach(file => form.append('files', file, file.webkitRelativePath || file.name))
     if (link.trim()) form.append('link', link.trim())
-    if (music) form.append('music', music)
+    if (music && options.music === 'own') form.append('music', music)
     form.append('name', files[0]?.webkitRelativePath.split('/')[0] || '')
     form.append('note', note.trim())
     form.append('options', JSON.stringify(options))
@@ -122,7 +122,7 @@ const NewEdit: React.FC = () => {
       </div>
 
       <div className="fe-field">
-        <OptionRows value={options} onChange={setOptions} />
+        <OptionRows value={options} onChange={setOptions} musicName={music?.name} onMusicFile={setMusic} />
         {options.pictures && ready && (
           <Row label={t('folder_edit.picture_source')} hint={t('folder_edit.picture_source_hint')}>
             <div className="fe-music">
@@ -137,18 +137,9 @@ const NewEdit: React.FC = () => {
             </div>
           </Row>
         )}
-        <Row label={t('folder_edit.music')}>
-          <div className="fe-music">
-            {music && <span>{music.name}</span>}
-            {music
-              ? <Btn size="sm" variant="text" onClick={() => setMusic(null)}>{t('删除')}</Btn>
-              : <label className="ac-btn ac-btn--sm">{t('folder_edit.pick_music')}
-                <input type="file" accept="audio/*" onChange={event => setMusic(event.target.files?.[0] ?? null)} /></label>}
-          </div>
-        </Row>
       </div>
       <div className="fe-actions">
-        <Btn variant="cta" disabled={upload !== null || !ready?.writer || (!files.length && !link.trim())} onClick={start}>
+        <Btn variant="cta" disabled={upload !== null || !ready?.writer || (!files.length && !link.trim()) || (options.music === 'own' && !music)} onClick={start}>
           {upload === null ? t('folder_edit.create') : t('folder_edit.uploading', { n: upload })}
         </Btn>
       </div>
@@ -175,6 +166,7 @@ const EditResult: React.FC<{ id: string }> = ({ id }) => {
   const [scenes, setScenes] = useState<EditScene[]>([])
   const [options, setOptions] = useState<EditOptions>(DEFAULT_OPTIONS)
   const [note, setNote] = useState('')
+  const [musicName, setMusicName] = useState('')
   const [run, setRun] = useState(0)
   const [sending, setSending] = useState(false)
 
@@ -186,7 +178,8 @@ const EditResult: React.FC<{ id: string }> = ({ id }) => {
       setJob(next)
       if (isActive(next)) return true
       setScenes(next.script?.scenes ?? [])
-      setOptions(next.options)
+      // Edits from before the built-in music only know an own file.
+      setOptions({ ...DEFAULT_OPTIONS, ...next.options, music: next.options.music ?? 'own' })
       setNote(next.note ?? '')
       return false
     } catch (error) {
@@ -203,6 +196,10 @@ const EditResult: React.FC<{ id: string }> = ({ id }) => {
       setJob(await action())
       setRun(value => value + 1)
     } catch (error) { showError(error) } finally { setSending(false) }
+  }
+  const pickMusic = async (file: File) => {
+    setSending(true)
+    try { await folderEditApi.uploadMusic(job.id, file); setMusicName(file.name) } catch (error) { showError(error) } finally { setSending(false) }
   }
   const remove = async () => {
     try { await folderEditApi.remove(job.id); navigate('/auto-edit') } catch (error) { showError(error) }
@@ -253,7 +250,7 @@ const EditResult: React.FC<{ id: string }> = ({ id }) => {
               )}
               <ScriptEditor job={job} scenes={scenes} onChange={setScenes} disabled={busy} />
               <p className="ac-hint">{t('folder_edit.script_hint')} {t('folder_edit.written_by', { model: job.script.model })}</p>
-              <OptionRows value={options} onChange={setOptions} showLength={false} />
+              <OptionRows value={options} onChange={setOptions} showLength={false} musicName={musicName} onMusicFile={pickMusic} />
               <div className="fe-actions">
                 <Btn variant="cta" disabled={busy} onClick={() => act(() => folderEditApi.render(job.id, { scenes, options }))}>{t('folder_edit.render')}</Btn>
               </div>

@@ -1,16 +1,39 @@
-import React from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import { Switch } from 'antd'
 import { t } from '../../i18n'
-import { Row, Segmented } from '../../ui'
-import type { EditOptions } from './api'
+import { Btn, Row, Segmented } from '../../ui'
+import { folderEditApi, type EditOptions } from './api'
 
 export const DEFAULT_OPTIONS: EditOptions = {
-  target_seconds: 45, style: 'bold', captions: 'auto', headline: true, cut_silence: true, cut_stumbles: true, pictures: true, zoom: true,
+  target_seconds: 45, style: 'bold', captions: 'auto', headline: true, cut_silence: true, cut_stumbles: true, pictures: true, zoom: true, music: 'calm', sounds: true,
 }
 
 const LENGTHS = [30, 45, 60, 90]
 
-const OptionRows: React.FC<{ value: EditOptions; onChange: (value: EditOptions) => void; showLength?: boolean }> = ({ value, onChange, showLength = true }) => {
+/** Plays a built-in track so it can be chosen by ear. */
+const TryMusic: React.FC<{ name: string }> = ({ name }) => {
+  const audio = useRef<HTMLAudioElement>(null)
+  const [playing, setPlaying] = useState(false)
+  useEffect(() => setPlaying(false), [name])
+  const toggle = () => { if (playing) audio.current?.pause(); else void audio.current?.play().catch(() => undefined) }
+  return (
+    <>
+      <audio ref={audio} src={folderEditApi.soundUrl(name)} preload="none" onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} onEnded={() => setPlaying(false)} />
+      <Btn size="sm" variant="text" onClick={toggle}>{t(playing ? 'folder_edit.stop' : 'folder_edit.music_try')}</Btn>
+    </>
+  )
+}
+
+interface Props {
+  value: EditOptions
+  onChange: (value: EditOptions) => void
+  showLength?: boolean
+  /** Name of the own music file, when one was picked. */
+  musicName?: string
+  onMusicFile: (file: File) => void
+}
+
+const OptionRows: React.FC<Props> = ({ value, onChange, showLength = true, musicName, onMusicFile }) => {
   const set = (change: Partial<EditOptions>) => onChange({ ...value, ...change })
   return (
     <div className="ac-rows">
@@ -29,7 +52,25 @@ const OptionRows: React.FC<{ value: EditOptions; onChange: (value: EditOptions) 
         <Segmented size="sm" ariaLabel={t('folder_edit.captions')} value={value.captions} onChange={captions => set({ captions })}
           options={(['auto', 'on', 'off'] as const).map(v => ({ value: v, label: t(`folder_edit.captions_${v}`) }))} />
       </Row>
-      {(['headline', 'pictures', 'cut_stumbles', 'cut_silence', 'zoom'] as const).map(key => (
+      <Row label={t('folder_edit.music')}>
+        <div className="fe-music">
+          {value.music === 'own' && (
+            <>
+              {musicName && <span>{musicName}</span>}
+              <label className="ac-btn ac-btn--sm">{t('folder_edit.pick_music')}
+                <input type="file" accept="audio/*" onChange={event => {
+                  const file = event.target.files?.[0]
+                  event.target.value = ''
+                  if (file) onMusicFile(file)
+                }} /></label>
+            </>
+          )}
+          {value.music !== 'own' && value.music !== 'off' && <TryMusic key={value.music} name={value.music} />}
+          <Segmented size="sm" ariaLabel={t('folder_edit.music')} value={value.music} onChange={music => set({ music })}
+            options={(['off', 'calm', 'bright', 'drive', 'own'] as const).map(v => ({ value: v, label: t(v === 'off' ? 'folder_edit.captions_off' : `folder_edit.music_${v}`) }))} />
+        </div>
+      </Row>
+      {(['sounds', 'headline', 'pictures', 'cut_stumbles', 'cut_silence', 'zoom'] as const).map(key => (
         <Row key={key} label={t(`folder_edit.${key}`)} hint={key === 'pictures' || key === 'cut_stumbles' ? t(`folder_edit.${key}_hint`) : undefined}>
           <Switch checked={value[key]} onChange={checked => set({ [key]: checked })} aria-label={t(`folder_edit.${key}`)} />
         </Row>

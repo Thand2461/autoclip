@@ -3537,5 +3537,12 @@
   "folder_edit.error.picture_unreachable": "تعذر الاتصال بمكتبة الصور. تحقق من الشبكة وحاول مجددًا.",
   "folder_edit.error.picture_unusable": "لا يمكن استخدام ملف الصورة هذا. اختر ملفًا آخر.",
   "folder_edit.error.picture_expired": "انتهت صلاحية نتائج البحث. ابحث مجددًا.",
-  "folder_edit.weak_listening": "نموذج الصوت {{model}} يخطئ كثيرًا في سماع الكلمات. استخدم large-v3-turbo للحصول على نص أدق."
+  "folder_edit.weak_listening": "نموذج الصوت {{model}} يخطئ كثيرًا في سماع الكلمات. استخدم large-v3-turbo للحصول على نص أدق.",
+  "folder_edit.music_calm": "هادئة",
+  "folder_edit.music_bright": "مرحة",
+  "folder_edit.music_drive": "حماسية",
+  "folder_edit.music_own": "خاصة بك",
+  "folder_edit.music_try": "استماع",
+  "folder_edit.sounds": "مؤثرات صوتية عند تغيير المشهد",
+  "folder_edit.error.music_unusable": "لا يحتوي هذا الملف على صوت صالح. اختر ملف موسيقى آخر."
 }

@@ -3537,5 +3537,12 @@
   "folder_edit.error.picture_unreachable": "اتصال به کتابخانه تصویر ممکن نشد. شبکه را بررسی و دوباره امتحان کنید.",
   "folder_edit.error.picture_unusable": "از این فایل تصویر نمی‌توان استفاده کرد. فایل دیگری انتخاب کنید.",
   "folder_edit.error.picture_expired": "این نتایج قدیمی شده‌اند. دوباره جست‌وجو کنید.",
-  "folder_edit.weak_listening": "مدل گفتاری {{model}} اغلب کلمه‌ها را اشتباه می‌شنود. برای متن دقیق‌تر از large-v3-turbo استفاده کنید."
+  "folder_edit.weak_listening": "مدل گفتاری {{model}} اغلب کلمه‌ها را اشتباه می‌شنود. برای متن دقیق‌تر از large-v3-turbo استفاده کنید.",
+  "folder_edit.music_calm": "آرام",
+  "folder_edit.music_bright": "شاد",
+  "folder_edit.music_drive": "پرانرژی",
+  "folder_edit.music_own": "موسیقی خودتان",
+  "folder_edit.music_try": "شنیدن",
+  "folder_edit.sounds": "جلوه صوتی هنگام تغییر صحنه",
+  "folder_edit.error.music_unusable": "این فایل صدای قابل استفاده ندارد. فایل موسیقی دیگری انتخاب کنید."
 }

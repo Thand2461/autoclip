@@ -1,7 +1,10 @@
 """Render the script: tight cuts, headline behind the speaker, word-by-word captions, music."""
 from __future__ import annotations
 
+import hashlib
 import itertools
+import json
+import re
 import shutil
 import threading
 import time
@@ -12,7 +15,6 @@ from typing import Any
 
 from PIL import ImageFont
 
-from backend.services import video_encoder
 from backend.services.studio import subject_matte
 from backend.utils.ffmpeg_utils import get_ffmpeg_path
 
@@ -23,6 +25,12 @@ FONTS = Path(__file__).resolve().parents[2] / "assets" / "fonts"
 HEADLINE_FONT, CAPTION_FONT = "Anton-Regular.ttf", "Montserrat-ExtraBold.ttf"
 MATTE_W, MATTE_H = 270, 480
 WORDS_PER_CAPTION = 4
+RECIPE = 1  # raise it when a change here makes scenes look different, so finished scenes are rendered again
+SOUNDS = Path(__file__).resolve().parents[2] / "assets" / "sounds"
+VOICE_LUFS, MUSIC_LUFS = -14.0, -24.0  # the music also ducks under speech
+EFFECTS = {"whoosh": 0.22, "pop": 0.22, "hit": 0.4}
+# Phones often record HDR. Without this step the picture turns grey and flat in an ordinary video.
+HDR_TO_SDR = "zscale=t=linear:npl=203,format=gbrpf32le,zscale=p=bt709,tonemap=mobius:param=0.6:peak=5:desat=0,zscale=t=bt709:m=bt709:r=tv,format=yuv420p"
 
 # ASS colours are &HAABBGGRR. libass sizes are line heights, so glyphs look about a fifth smaller.
 STYLES: dict[str, dict[str, Any]] = {
@@ -159,113 +167,196 @@ def _matte_frames(matte: Path) -> list[bytes]:
     return [proc.stdout[i:i + size] for i in range(0, len(proc.stdout) - size + 1, size)][:40]
 
 
-def _encode(build: Callable[[str], list[Any]], cwd: Path) -> None:
-    proc = video_encoder.run_with_fallback(
-        lambda name: [get_ffmpeg_path(), "-nostdin", "-v", "error", "-y", *build(name)], lambda cmd: media.run(cmd, cwd=cwd))
-    if proc.returncode:
-        raise RuntimeError(proc.stderr.decode("utf-8", "replace")[-600:])
+def _key(*parts: Any) -> str:
+    return hashlib.sha256(json.dumps([RECIPE, *parts], ensure_ascii=False, default=str).encode()).hexdigest()[:20]
 
 
-def render_scene(index: int, scene: dict[str, Any], clip: dict[str, Any], levels: list[float], options: dict[str, Any], work: Path) -> Path:
+def plan_scene(index: int, scene: dict[str, Any], clip: dict[str, Any], levels: list[float], options: dict[str, Any], pictures: Path) -> dict[str, Any]:
+    """Everything that decides how a scene looks. Equal plans give equal files, so an unchanged scene is not rendered twice."""
     captions = scene["captions"]
     cuts = [cut for caption in captions for cut in caption.get("cuts") or []]
     if cuts and not options.get("cut_stumbles", True):
         captions = [{**c, "text": c.get("full") or c["text"], "words": None} if c.get("cuts") else c for c in captions]
         cuts = []
-    duration = clip["duration"]
     start = media.quietest(levels, scene["start"], 0.12)
-    end = min(duration, media.quietest(levels, scene["end"], 0.12))
+    end = min(clip["duration"], media.quietest(levels, scene["end"], 0.12))
     parts = media.spoken_parts(levels, start, end) if options.get("cut_silence", True) else [(start, end)]
     parts = stumbles.subtract(parts, cuts) or parts
     parts = [(a, a + max(1, round((b - a) * FPS)) / FPS) for a, b in parts]
-    length = sum(b - a for a, b in parts)
-    origin = max(0.0, start - 1.0)
-    zoom = 1.08 if index % 2 and options.get("zoom", True) else 1.0
-    zw, zh = round(W * zoom / 2) * 2, round(H * zoom / 2) * 2
-    graph, joins = [], ""
-    for i, (a, b) in enumerate(parts):
-        a, b = a - origin, b - origin
-        graph.append(f"[0:v]trim={a:.4f}:{b:.4f},setpts=PTS-STARTPTS,fps={FPS},scale={zw}:{zh}:force_original_aspect_ratio=increase,"
-                     f"crop={W}:{H}:(iw-ow)/2:(ih-oh)*0.35,setsar=1[v{i}]")
-        graph.append(f"[0:a]atrim={a:.4f}:{b:.4f},asetpts=PTS-STARTPTS,aresample=48000,aformat=channel_layouts=stereo,"
-                     f"afade=t=in:d=0.012,afade=t=out:st={max(0, b - a - 0.015):.4f}:d=0.015[a{i}]")
-        joins += f"[v{i}][a{i}]"
-    graph.append(f"{joins}concat=n={len(parts)}:v=1:a=1[v][a]")
-    base = work / f"base{index}.mov"
-    media.ffmpeg("-ss", f"{origin:.4f}", "-i", clip["path"], "-t", f"{end - origin + 0.5:.4f}", "-filter_complex", ";".join(graph),
-                 "-map", "[v]", "-map", "[a]", "-c:v", "libx264", "-crf", 14, "-preset", "veryfast", "-pix_fmt", "yuv420p", "-c:a", "pcm_s16le", base)
 
-    style = options["style"]
-    show_captions = options["captions"] == "on" or (options["captions"] == "auto" and not clip.get("burned_captions"))
-    headline = _plain(scene.get("headline") or "").upper() if options.get("headline", True) else ""
-    inputs, graph, last = ["-i", base.name], [], "0:v"
     window = None
     picture = scene.get("picture") if options.get("pictures", True) else None
-    path = work.parent / "pictures" / picture["file"] if picture and picture.get("file") else None
+    path = pictures / picture["file"] if picture and picture.get("file") else None
     if path and path.is_file():
         window = (remap(parts, picture["start"]), remap(parts, picture["end"]))
         if window[1] - window[0] < 0.5:
             window = None
+
+    style = options["style"]
+    # A picture hides captions that are part of the clip, so it brings its own.
+    show = options["captions"] == "on" or (options["captions"] == "auto" and not clip.get("burned_captions"))
+    text = caption_ass(captions, parts, style, None if show else window) if show or (window and options["captions"] == "auto") else ""
+    plan = {
+        "start": start, "end": end, "parts": parts, "length": sum(b - a for a, b in parts), "window": window, "picture": path if window else None,
+        "zoom": 1.08 if index % 2 and options.get("zoom", True) else 1.0, "style": style, "captions": text,
+        "headline": _plain(scene.get("headline") or "").upper() if options.get("headline", True) else "",
+    }
+    plan["base_key"] = _key(clip["file"], bool(clip.get("hdr")), start, end, parts, plan["zoom"])
+    plan["key"] = _key(plan["base_key"], plan["headline"], style, text, window, path.name if window else None)
+    return plan
+
+
+def _cut(plan: dict[str, Any], clip: dict[str, Any], work: Path, target: Path) -> None:
+    """The spoken parts of the clip, joined and framed, without any overlay."""
+    origin = max(0.0, plan["start"] - 1.0)
+    zw, zh = round(W * plan["zoom"] / 2) * 2, round(H * plan["zoom"] / 2) * 2
+    colour = f",{HDR_TO_SDR}" if clip.get("hdr") else ""
+    graph, joins = [], ""
+    for i, (a, b) in enumerate(plan["parts"]):
+        a, b = a - origin, b - origin
+        graph.append(f"[0:v]trim={a:.4f}:{b:.4f},setpts=PTS-STARTPTS,fps={FPS},scale={zw}:{zh}:force_original_aspect_ratio=increase,"
+                     f"crop={W}:{H}:(iw-ow)/2:(ih-oh)*0.35,setsar=1{colour}[v{i}]")
+        graph.append(f"[0:a]atrim={a:.4f}:{b:.4f},asetpts=PTS-STARTPTS,aresample=48000,aformat=channel_layouts=stereo,"
+                     f"afade=t=in:d=0.012,afade=t=out:st={max(0, b - a - 0.015):.4f}:d=0.015[a{i}]")
+        joins += f"[v{i}][a{i}]"
+    graph.append(f"{joins}concat=n={len(plan['parts'])}:v=1:a=1[v][a]")
+    temp = work / target.name
+    media.ffmpeg("-ss", f"{origin:.4f}", "-i", clip["path"], "-t", f"{plan['end'] - origin + 0.5:.4f}", "-filter_complex", ";".join(graph),
+                 "-map", "[v]", "-map", "[a]", "-c:v", "libx264", "-crf", 12, "-preset", "veryfast", "-pix_fmt", "yuv420p", "-c:a", "pcm_s16le", temp)
+    temp.replace(target)
+
+
+def render_scene(plan: dict[str, Any], clip: dict[str, Any], work: Path, cache: Path) -> Path:
+    out = cache / f"{plan['key']}.scene.mov"
+    if out.is_file():
+        return out
+    base, matte = cache / f"{plan['base_key']}.base.mov", cache / f"{plan['base_key']}.matte.mp4"
+    if not base.is_file():
+        _cut(plan, clip, work, base)
+    name, length, window, headline = plan["key"], plan["length"], plan["window"], plan["headline"]
+    inputs, graph, last = ["-i", base], [], "0:v"
     if window:
         frames = max(1, round((window[1] - window[0]) * FPS))
-        if path.suffix == ".mp4":
-            inputs += ["-stream_loop", -1, "-t", f"{frames / FPS:.4f}", "-i", path]
+        if plan["picture"].suffix == ".mp4":
+            inputs += ["-stream_loop", -1, "-t", f"{frames / FPS:.4f}", "-i", plan["picture"]]
             move = f"fps={FPS}"
         else:
-            inputs += ["-loop", 1, "-framerate", FPS, "-t", f"{frames / FPS:.4f}", "-i", path]
+            inputs += ["-loop", 1, "-framerate", FPS, "-t", f"{frames / FPS:.4f}", "-i", plan["picture"]]
             move = f"zoompan=z='1+0.08*on/{frames}':x='(iw-iw/zoom)/2':y='(ih-ih/zoom)/2':d=1:s={W}x{H}:fps={FPS}"
         shown = f"enable='between(t,{window[0]:.4f},{window[1] - 0.5 / FPS:.4f})'"
         graph.append(f"[1:v]{move},setsar=1,format=yuv420p,setpts=PTS-STARTPTS+{window[0]:.4f}/TB[pic];"
                      f"[0:v][pic]overlay=eof_action=pass:{shown},format=yuv420p[p]")
         last = "p"
     if headline:
-        matte = subject_matte.generate_scene_matte(base, start=0, duration=length, picture_filter="[0:v]null[pic]", picture_label="pic", dest=work / f"matte{index}.mp4")
+        if not matte.is_file():
+            made = subject_matte.generate_scene_matte(base, start=0, duration=length, picture_filter="[0:v]null[pic]", picture_label="pic", dest=work / matte.name)
+            if made:
+                made.replace(matte)
         size, width, height = headline_size(headline)
-        y, behind = place_headline(_matte_frames(matte) if matte else [], width, height)
+        y, behind = place_headline(_matte_frames(matte) if matte.is_file() else [], width, height)
         # libass sizes fonts by ascent + descent, Pillow by the em square.
         ascent, descent = ImageFont.truetype(str(FONTS / HEADLINE_FONT), size).getmetrics()
-        (work / f"head{index}.ass").write_text(headline_ass(headline, style, y, ascent + descent, length), encoding="utf-8")
+        (work / f"{name}.head.ass").write_text(headline_ass(headline, plan["style"], y, ascent + descent, length), encoding="utf-8")
         if behind:
             mask = inputs.count("-i")
-            inputs += ["-i", matte.name]
+            inputs += ["-i", matte]
             # The person returns to the front only while no picture covers them.
             visible = f":enable='not(between(t,{window[0]:.4f},{window[1] - 0.5 / FPS:.4f}))'" if window else ""
             graph += [f"[{last}]split[under][person];[{mask}:v]scale={W}:{H},format=gray[mask];[person][mask]alphamerge[front]",
-                      f"[under]ass=head{index}.ass:fontsdir=fonts[text];[text][front]overlay=shortest=1{visible},format=yuv420p[h]"]
+                      f"[under]ass={name}.head.ass:fontsdir=fonts[text];[text][front]overlay=shortest=1{visible},format=yuv420p[h]"]
         else:
-            graph.append(f"[{last}]ass=head{index}.ass:fontsdir=fonts[h]")
+            graph.append(f"[{last}]ass={name}.head.ass:fontsdir=fonts[h]")
         last = "h"
-    # A picture hides captions that are part of the clip, so it brings its own.
-    if show_captions or (window and options["captions"] == "auto"):
-        text = caption_ass(captions, parts, style, None if show_captions else window)
-        (work / f"cap{index}.ass").write_text(text, encoding="utf-8")
-        graph.append(f"[{last}]ass=cap{index}.ass:fontsdir=fonts[c]")
+    if plan["captions"]:
+        (work / f"{name}.cap.ass").write_text(plan["captions"], encoding="utf-8")
+        graph.append(f"[{last}]ass={name}.cap.ass:fontsdir=fonts[c]")
         last = "c"
-    if not graph:
-        return base
-    out = work / f"scene{index}.mov"
-    media.ffmpeg(*inputs, "-filter_complex", ";".join(graph), "-map", f"[{last}]", "-map", "0:a", "-t", f"{length:.4f}",
-                 "-c:v", "libx264", "-crf", 15, "-preset", "veryfast", "-pix_fmt", "yuv420p", "-c:a", "copy", out, cwd=work)
-    base.unlink(missing_ok=True)
+    # The finished scenes are joined without encoding again, so all of them need the same stream settings.
+    graph.append(f"[{last}]format=yuv420p,setparams=range=tv:color_primaries=bt709:color_trc=bt709:colorspace=bt709[out]")
+    temp = work / out.name
+    media.ffmpeg(*inputs, "-filter_complex", ";".join(graph), "-map", "[out]", "-map", "0:a", "-t", f"{length:.4f}",
+                 "-c:v", "libx264", "-crf", 18, "-preset", "veryfast", "-profile:v", "high", "-g", FPS * 2, "-x264-params", "stitchable=1",
+                 "-video_track_timescale", 30000, "-c:a", "copy", temp, cwd=work)
+    temp.replace(out)
     return out
+
+
+def _loudness(*source: Any, cwd: Path | None = None) -> float | None:
+    """Integrated loudness in LUFS, or None for silence."""
+    proc = media.run([get_ffmpeg_path(), "-nostdin", "-nostats", "-hide_banner", *source, "-map", "0:a:0", "-af", "ebur128=framelog=quiet", "-f", "null", "-"], cwd=cwd)
+    found = re.findall(rb"I:\s+(-?[\d.]+) LUFS", proc.stderr)
+    return float(found[-1]) if found and float(found[-1]) > -60 else None
+
+
+def sound_events(plans: list[dict[str, Any]], scenes: list[dict[str, Any]]) -> list[tuple[str, float]]:
+    """(effect, time): a hit under the first large text, air at a change of scene, a pop when a picture appears."""
+    events, at, last_whoosh = [], 0.0, -9.0
+    for i, plan in enumerate(plans):
+        if i == 0 and plan["headline"]:
+            events.append(("hit", 0.05))
+        elif i and (plan["headline"] or scenes[i]["clip"] != scenes[i - 1]["clip"]) and at - last_whoosh >= 2.5:
+            events.append(("whoosh", max(0.0, at - 0.2)))
+            last_whoosh = at
+        if plan["window"] and plan["window"][0] > 0.4:
+            events.append(("pop", at + plan["window"][0]))
+        at += plan["length"]
+    return events
+
+
+def music_file(options: dict[str, Any], folder: Path) -> Path | None:
+    own = folder / "music"
+    choice = options.get("music", "own")  # edits made before the built-in music only have their own file
+    if choice == "own":
+        return own if own.is_file() else None
+    path = SOUNDS / f"music-{choice}.ogg"
+    return path if path.is_file() else None
+
+
+def _mix(work: Path, total: float, music: Path | None, events: list[tuple[str, float]]) -> tuple[list[Any], str]:
+    """(extra inputs, filter graph): speech at a steady level, music well below it, short effects between."""
+    voice = _loudness("-f", "concat", "-safe", 0, "-i", "list.txt", cwd=work)
+    gain = max(-15.0, min(20.0, VOICE_LUFS - voice)) if voice is not None else 0.0
+    inputs: list[Any] = []
+    graph = [f"[0:a]aresample=48000,volume={gain:.2f}dB,alimiter=limit=0.84:level=disabled[voice]"]
+    layers = ["voice"]
+    if music:
+        level = _loudness("-i", music)
+        if level is not None:
+            inputs += ["-stream_loop", -1, "-i", music]
+            graph[0] = graph[0].replace("[voice]", ",asplit[voice][key]")
+            graph.append(f"[1:a]aresample=48000,aformat=channel_layouts=stereo,volume={MUSIC_LUFS - level:.2f}dB,atrim=0:{total:.3f},"
+                         f"afade=t=in:d=0.3,afade=t=out:st={max(0.0, total - 1.2):.3f}:d=1.2[bed];"
+                         "[bed][key]sidechaincompress=threshold=0.06:ratio=3:attack=30:release=450[music]")
+            layers.append("music")
+    for name in dict.fromkeys(name for name, _ in events):
+        times = [at for kind, at in events if kind == name]
+        index = inputs.count("-i") + 1
+        inputs += ["-i", SOUNDS / f"{name}.ogg"]
+        graph.append(f"[{index}:a]aresample=48000,volume={EFFECTS[name]},asplit={len(times)}" + "".join(f"[{name}{i}]" for i in range(len(times))))
+        for i, at in enumerate(times):
+            graph.append(f"[{name}{i}]adelay={round(at * 1000)}:all=1[{name}{i}d]")
+            layers.append(f"{name}{i}d")
+    graph.append("".join(f"[{layer}]" for layer in layers) + f"amix=inputs={len(layers)}:duration=first:normalize=0,alimiter=limit=0.84:level=disabled[a]")
+    return inputs, ";".join(graph)
 
 
 def render(job: dict[str, Any], folder: Path, progress: Callable[[float], None], check: Callable[[], None]) -> float:
     clips = {clip["id"]: {**clip, "path": folder / "clips" / clip["file"]} for clip in job["clips"]}
-    work = folder / "render"
+    work, cache = folder / "render", folder / "cache"
     shutil.rmtree(work, ignore_errors=True)
     (work / "fonts").mkdir(parents=True)
+    cache.mkdir(exist_ok=True)
     for name in (HEADLINE_FONT, CAPTION_FONT):
         shutil.copy(FONTS / name, work / "fonts" / name)
-    scenes = job["script"]["scenes"]
+    scenes, options = job["script"]["scenes"], job["options"]
     levels = {clip_id: media.loudness(folder / "work" / f"{clip_id}.wav") for clip_id in {scene["clip"] for scene in scenes}}
+    plans = [plan_scene(i, scene, clips[scene["clip"]], levels[scene["clip"]], options, folder / "pictures") for i, scene in enumerate(scenes)]
     done = 0
 
     def one(index: int) -> Path:
         nonlocal done
         check()
-        scene = scenes[index]
-        output = render_scene(index, scene, clips[scene["clip"]], levels[scene["clip"]], job["options"], work)
+        output = render_scene(plans[index], clips[scenes[index]["clip"]], work, cache)
         with counting:
             done += 1
             progress(done / (len(scenes) + 1))
@@ -273,26 +364,21 @@ def render(job: dict[str, Any], folder: Path, progress: Callable[[float], None],
 
     counting = threading.Lock()
     try:
+        # Two scenes with the same plan would write the same files, so each plan is rendered once.
+        unique = list({plan["key"]: i for i, plan in enumerate(plans)}.values())
         with ThreadPoolExecutor(2, thread_name_prefix="folder-edit-scene") as pool:
             try:
-                outputs = list(pool.map(one, range(len(scenes))))
+                list(pool.map(one, unique))
             except BaseException:
                 pool.shutdown(wait=True, cancel_futures=True)
                 raise
         check()
-        (work / "list.txt").write_text("".join(f"file '{path.name}'\n" for path in outputs), encoding="utf-8")
-        music = folder / "music" if (folder / "music").is_file() else None
-        audio = "[0:a]loudnorm=I=-14:TP=-1.5:LRA=11,aresample=48000[a]"
-        extra: list[Any] = []
-        if music:
-            extra = ["-stream_loop", -1, "-i", music]
-            audio = ("[0:a]loudnorm=I=-14:TP=-1.5:LRA=11,aresample=48000,asplit[voice][key];[1:a]aresample=48000,aformat=channel_layouts=stereo,"
-                     "loudnorm=I=-26:TP=-3,aresample=48000[bed];[bed][key]sidechaincompress=threshold=0.03:ratio=5:attack=30:release=400[low];"
-                     "[voice][low]amix=inputs=2:duration=first:normalize=0,alimiter=limit=0.9[a]")
+        (work / "list.txt").write_text("".join(f"file '../cache/{plan['key']}.scene.mov'\n" for plan in plans), encoding="utf-8")
+        total = sum(plan["length"] for plan in plans)
+        extra, audio = _mix(work, total, music_file(options, folder), sound_events(plans, scenes) if options.get("sounds") else [])
         temp = work / "final.mp4"
-        _encode(lambda name: ["-f", "concat", "-safe", 0, "-i", "list.txt", *extra, "-filter_complex", audio, "-map", "0:v", "-map", "[a]",
-                              *video_encoder.h264_args(W, H, name, fps=FPS), "-c:a", "aac", "-b:a", "192k", "-shortest",
-                              "-movflags", "+faststart", temp.name], work)
+        media.ffmpeg("-f", "concat", "-safe", 0, "-i", "list.txt", *extra, "-filter_complex", audio, "-map", "0:v", "-map", "[a]",
+                     "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", temp.name, cwd=work)
         info = media.probe(temp)
         if not info:
             raise RuntimeError("rendered file is not playable")
@@ -305,6 +391,10 @@ def render(job: dict[str, Any], folder: Path, progress: Callable[[float], None],
                     raise
                 time.sleep(0.5)
         media.ffmpeg("-ss", min(1.0, info["duration"] / 2), "-i", folder / "final.mp4", "-frames:v", 1, "-vf", "scale=360:-2", folder / "poster.jpg")
+        used = {key for plan in plans for key in (plan["key"], plan["base_key"])}
+        for path in cache.iterdir():
+            if path.name.split(".")[0] not in used:
+                path.unlink(missing_ok=True)
         return info["duration"]
     finally:
         shutil.rmtree(work, ignore_errors=True)

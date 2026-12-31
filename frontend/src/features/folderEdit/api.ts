@@ -12,6 +12,8 @@ export interface EditOptions {
   cut_silence: boolean
   cut_stumbles: boolean
   pictures: boolean
+  music: 'off' | 'calm' | 'bright' | 'drive' | 'own'
+  sounds: boolean
   zoom: boolean
 }
 export interface EditCaption {
@@ -88,6 +90,12 @@ export const folderEditApi = {
     form.append('file', file)
     return (await axios.post<PictureFile>(url(`/${id}/pictures/upload`), form, headers())).data
   },
+  uploadMusic: async (id: string, file: File) => {
+    const form = new FormData()
+    form.append('file', file)
+    await axios.post(url(`/${id}/music`), form, headers())
+  },
+  soundUrl: (name: string) => url(`/sounds/${name}`),
   pictureUrl: (id: string, file: string) => url(`/${id}/pictures/${file}`),
   videoUrl: (job: EditSummary) => url(`/${job.id}/video?v=${job.rendered_at ?? 0}`),
   downloadUrl: (job: EditSummary) => url(`/${job.id}/video?download=true`),
@@ -98,6 +106,7 @@ const ERRORS = [
   'drive_link_invalid', 'drive_unreachable', 'drive_not_public', 'drive_empty', 'no_usable_clip', 'listen_failed',
   'no_model', 'no_speech', 'too_long', 'model_failed', 'script_invalid', 'interrupted', 'choose_source',
   'picture_key_invalid', 'picture_limit', 'picture_unreachable', 'picture_unusable', 'picture_expired',
+  'music_unusable',
 ]
 export const errorText = (code: string) => t(`folder_edit.error.${ERRORS.includes(code) ? code : 'unexpected'}`)
 export const showError = (error: unknown) => { acToast.error(errorText(errorCode(error))) }

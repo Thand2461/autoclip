@@ -3537,5 +3537,12 @@
   "folder_edit.error.picture_unreachable": "Impossibile raggiungere la raccolta di immagini. Controlla la connessione e riprova.",
   "folder_edit.error.picture_unusable": "Questo file immagine non è utilizzabile. Scegline un altro.",
   "folder_edit.error.picture_expired": "Questi risultati sono scaduti. Cerca di nuovo.",
-  "folder_edit.weak_listening": "Il modello vocale {{model}} sbaglia spesso le parole. Usa large-v3-turbo per un copione più preciso."
+  "folder_edit.weak_listening": "Il modello vocale {{model}} sbaglia spesso le parole. Usa large-v3-turbo per un copione più preciso.",
+  "folder_edit.music_calm": "Calma",
+  "folder_edit.music_bright": "Allegra",
+  "folder_edit.music_drive": "Energica",
+  "folder_edit.music_own": "La tua",
+  "folder_edit.music_try": "Ascolta",
+  "folder_edit.sounds": "Effetti sonori ai cambi di scena",
+  "folder_edit.error.music_unusable": "Questo file non contiene audio utilizzabile. Scegli un altro file musicale."
 }

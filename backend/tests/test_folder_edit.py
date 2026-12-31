@@ -197,6 +197,88 @@ def test_words_stacked_on_a_sentence_end_do_not_lose_the_word_times_of_the_file(
     assert all(line["words"] for line in media.read_lines(tmp_path / "a.srt", [], 4))
 
 
+def _level(path, start, seconds):
+    """RMS in dB of one stretch of a file."""
+    proc = media.run([media.get_ffmpeg_path(), "-v", "error", "-ss", start, "-t", seconds, "-i", path, "-ac", 1, "-ar", 16000, "-f", "s16le", "-"])
+    samples = array("h", proc.stdout)
+    return 10 * math.log10(sum(v * v for v in samples) / len(samples) / 32768 ** 2 + 1e-12)
+
+
+def test_sounds_music_and_only_changed_scenes_are_rendered_again(client, tmp_path, monkeypatch):
+    clip = tmp_path / "a.mp4"
+    subprocess.run([media.get_ffmpeg_path(), "-v", "error", "-y", "-f", "lavfi", "-i", "testsrc=s=360x640:r=30:d=9",
+                    "-f", "lavfi", "-i", "sine=f=300:d=9,volume='if(between(mod(t,3),1,2),0.0001,1)':eval=frame",
+                    "-pix_fmt", "yuv420p", "-c:a", "aac", str(clip)], check=True)
+    options = {"target_seconds": 10, "style": "bold", "captions": "on", "headline": False, "cut_silence": False, "zoom": False, "music": "off", "sounds": False}
+    job = store.create("", options, {})
+    folder = store.directory(job["id"])
+    (folder / "clips" / "000.mp4").write_bytes(clip.read_bytes())
+    (folder / "work").mkdir()
+    media.extract_wav(clip, folder / "work" / "c1.wav")
+    scenes = [{"id": str(i), "clip": "c1", "start": i * 3.0, "end": i * 3 + 3.0, "headline": "", "captions": [{"start": i * 3.0, "end": i * 3 + 3.0, "text": f"câu {i}"}]} for i in range(3)]
+    job.update(clips=[{"id": "c1", "file": "000.mp4", "duration": 9.0, "skipped": None, "lines": []}], script={"scenes": scenes})
+    made = []
+    original = render._cut
+    monkeypatch.setattr(render, "_cut", lambda plan, *a: (made.append(plan["start"]), original(plan, *a)))
+
+    def go(**changes):
+        job["options"] = {**options, **changes}
+        made.clear()
+        length = render.render(job, folder, lambda share: None, lambda: None)
+        assert length == pytest.approx(sum(s["end"] - s["start"] for s in scenes), abs=0.35)
+        decoded = media.run([media.get_ffmpeg_path(), "-v", "error", "-i", folder / "final.mp4", "-f", "null", "-"])
+        assert decoded.returncode == 0 and not decoded.stderr
+        return {path.name for path in (folder / "cache").glob("*.scene.mov")}
+
+    final = folder / "final.mp4"
+    before = go()
+    assert len(before) == 3 and len(made) == 3
+    quiet = _level(final, 1.3, 0.4)
+    assert go(music="calm") == before and not made
+    assert _level(final, 1.3, 0.4) > quiet + 15
+    assert _level(final, 0.2, 0.6) - _level(final, 1.3, 0.4) > 6  # speech stays well above the music
+    (folder / "music").write_bytes((render.SOUNDS / "hit.ogg").read_bytes())
+    go(music="own")
+    assert _level(final, 1.3, 0.4) > quiet + 10
+
+    scenes[1]["captions"][0]["text"] = "đã sửa"
+    after = go()
+    assert len(after & before) == 2 and not made  # new text on the same cut
+    assert go(style="box").isdisjoint(after)
+    scenes[2], scenes[0] = scenes[0], scenes[2]
+    scenes.append(scenes[0])  # the same scene twice
+    assert len(go()) == 3
+
+    plans = [{"headline": "A", "length": 3.0, "window": None}, {"headline": "", "length": 3.0, "window": (1.0, 2.0)}, {"headline": "B", "length": 3.0, "window": None}]
+    events = render.sound_events(plans, [{"clip": "c1"}, {"clip": "c1"}, {"clip": "c1"}])
+    assert events == [("hit", 0.05), ("pop", 4.0), ("whoosh", 5.8)]
+    go(sounds=True, headline=True)
+
+
+def test_hdr_clip_becomes_an_ordinary_video(tmp_path):
+    source = tmp_path / "hdr.mp4"
+    tags = "setparams=range=tv:color_primaries=bt2020:color_trc=arib-std-b67:colorspace=bt2020nc"
+    subprocess.run([media.get_ffmpeg_path(), "-v", "error", "-y", "-f", "lavfi", "-i", f"color=white:s=360x640:r=30:d=2,format=yuv420p10le,{tags}",
+                    "-f", "lavfi", "-i", "sine=d=2", "-c:v", "libx264", str(source)], check=True)
+    assert media.probe(source)["hdr"] is True
+    plan = {"start": 0, "end": 1.0, "parts": [(0, 1.0)], "zoom": 1.0}
+    (tmp_path / "work").mkdir()
+    render._cut(plan, {"path": source, "hdr": True}, tmp_path / "work", tmp_path / "base.mov")
+    assert media.probe(tmp_path / "base.mov")["hdr"] is False
+
+
+def test_music_upload_and_preview(client):
+    job = store.create("", {}, {})
+    assert client.get("/folder-edits/sounds/calm").headers["content-type"] == "audio/ogg"
+    assert client.get("/folder-edits/sounds/other").status_code == 422
+    good = (render.SOUNDS / "pop.ogg").read_bytes()
+    assert client.post(f"/folder-edits/{job['id']}/music", files={"file": ("a.ogg", good)}).json() == {"ok": True}
+    assert client.post(f"/folder-edits/{job['id']}/music", files={"file": ("a.txt", b"text")}).json()["detail"]["code"] == "music_unusable"
+    folder = store.directory(job["id"])
+    assert (folder / "music").read_bytes() == good and not list(folder.glob("*.part"))
+    assert render.music_file({}, folder) == folder / "music" and render.music_file({"music": "off"}, folder) is None
+
+
 def test_picture_sources_and_key(client, monkeypatch):
     calls = []
 

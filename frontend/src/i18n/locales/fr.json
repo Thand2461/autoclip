@@ -3537,5 +3537,12 @@
   "folder_edit.error.picture_unreachable": "Impossible de joindre la banque d’images. Vérifiez votre connexion et réessayez.",
   "folder_edit.error.picture_unusable": "Ce fichier image est inutilisable. Choisissez-en un autre.",
   "folder_edit.error.picture_expired": "Ces résultats ne sont plus à jour. Relancez la recherche.",
-  "folder_edit.weak_listening": "Le modèle vocal {{model}} se trompe souvent. Utilisez large-v3-turbo pour un script plus fidèle."
+  "folder_edit.weak_listening": "Le modèle vocal {{model}} se trompe souvent. Utilisez large-v3-turbo pour un script plus fidèle.",
+  "folder_edit.music_calm": "Calme",
+  "folder_edit.music_bright": "Joyeux",
+  "folder_edit.music_drive": "Rythmé",
+  "folder_edit.music_own": "La vôtre",
+  "folder_edit.music_try": "Écouter",
+  "folder_edit.sounds": "Effets sonores aux changements de scène",
+  "folder_edit.error.music_unusable": "Ce fichier ne contient pas de son utilisable. Choisissez un autre fichier."
 }

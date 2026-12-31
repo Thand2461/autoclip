@@ -3537,5 +3537,12 @@
   "folder_edit.error.picture_unreachable": "Görsel arşivine ulaşılamadı. Bağlantınızı kontrol edip tekrar deneyin.",
   "folder_edit.error.picture_unusable": "Bu görsel dosyası kullanılamıyor. Başka bir dosya seçin.",
   "folder_edit.error.picture_expired": "Bu arama sonuçlarının süresi doldu. Tekrar arayın.",
-  "folder_edit.weak_listening": "{{model}} konuşma modeli kelimeleri sık sık yanlış duyar. Daha doğru bir senaryo için large-v3-turbo kullanın."
+  "folder_edit.weak_listening": "{{model}} konuşma modeli kelimeleri sık sık yanlış duyar. Daha doğru bir senaryo için large-v3-turbo kullanın.",
+  "folder_edit.music_calm": "Sakin",
+  "folder_edit.music_bright": "Neşeli",
+  "folder_edit.music_drive": "Enerjik",
+  "folder_edit.music_own": "Kendi müziğin",
+  "folder_edit.music_try": "Dinle",
+  "folder_edit.sounds": "Sahne geçişlerinde ses efektleri",
+  "folder_edit.error.music_unusable": "Bu dosyada kullanılabilir ses yok. Başka bir müzik dosyası seçin."
 }

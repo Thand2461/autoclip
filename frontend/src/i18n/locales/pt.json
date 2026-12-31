@@ -3537,5 +3537,12 @@
   "folder_edit.error.picture_unreachable": "Não foi possível acessar o banco de imagens. Verifique a conexão e tente de novo.",
   "folder_edit.error.picture_unusable": "Este arquivo de imagem não pode ser usado. Escolha outro.",
   "folder_edit.error.picture_expired": "Estes resultados expiraram. Busque de novo.",
-  "folder_edit.weak_listening": "O modelo de fala {{model}} erra palavras com frequência. Use large-v3-turbo para um roteiro mais preciso."
+  "folder_edit.weak_listening": "O modelo de fala {{model}} erra palavras com frequência. Use large-v3-turbo para um roteiro mais preciso.",
+  "folder_edit.music_calm": "Calma",
+  "folder_edit.music_bright": "Alegre",
+  "folder_edit.music_drive": "Enérgica",
+  "folder_edit.music_own": "Sua música",
+  "folder_edit.music_try": "Ouvir",
+  "folder_edit.sounds": "Efeitos sonoros nas trocas de cena",
+  "folder_edit.error.music_unusable": "Este arquivo não tem som utilizável. Escolha outro arquivo de música."
 }

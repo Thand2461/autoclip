@@ -22,9 +22,11 @@ Trong **Cài đặt**, chọn hai model:
 | Viết | Model ngôn ngữ chọn và sắp xếp các câu có thật; câu không tồn tại bị loại | `script.py` |
 | Nói vấp | Bỏ "ờm", cụm từ nói lặp và đoạn model ngôn ngữ chỉ ra; cần thời gian từng từ, nên chỉ có với Whisper hoặc SenseVoice chạy trên máy | `stumbles.py` |
 | Tìm hình | Model ngôn ngữ nêu câu cần hình và từ khóa, app tìm rồi nhờ model chọn hình khớp hoặc bỏ qua; thiếu hình thì vẫn dựng tiếp | `pictures.py` |
-| Dựng | Cắt lặng, đặt chữ lớn sau người, phụ đề theo từng từ, nhạc nền tự nhỏ khi có lời | `render.py` |
+| Dựng | Cắt lặng, đặt chữ lớn sau người, phụ đề theo từng từ, đổi clip HDR về màu thường, cân âm lượng, nhạc nền tự nhỏ khi có lời, tiếng động khi chuyển cảnh | `render.py` |
 
 Kết quả từng bước được giữ lại trong `<data>/folder-edits/<id>/`, nên khi thử lại app làm tiếp từ chỗ dừng.
+Cảnh đã dựng nằm trong `cache/`; khi dựng lại, app chỉ dựng những cảnh có thay đổi rồi ghép, không nén hình thêm lần nữa.
+Nhạc nền và tiếng động có sẵn được tạo hoàn toàn bằng `scripts/make_folder_edit_sounds.py`, không dùng bản thu hay mẫu âm thanh nào của người khác.
 Bộ dựng dùng một luồng việc duy nhất: các video xếp hàng, mỗi lúc dựng một video.
 
 ## Giới hạn

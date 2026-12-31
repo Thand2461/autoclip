@@ -3537,5 +3537,12 @@
   "folder_edit.error.picture_unreachable": "Tidak dapat terhubung ke pustaka gambar. Periksa koneksi lalu coba lagi.",
   "folder_edit.error.picture_unusable": "File gambar ini tidak dapat digunakan. Pilih yang lain.",
   "folder_edit.error.picture_expired": "Hasil pencarian ini sudah kedaluwarsa. Cari lagi.",
-  "folder_edit.weak_listening": "Model suara {{model}} sering salah dengar. Gunakan large-v3-turbo agar naskah lebih akurat."
+  "folder_edit.weak_listening": "Model suara {{model}} sering salah dengar. Gunakan large-v3-turbo agar naskah lebih akurat.",
+  "folder_edit.music_calm": "Tenang",
+  "folder_edit.music_bright": "Ceria",
+  "folder_edit.music_drive": "Energik",
+  "folder_edit.music_own": "Milik Anda",
+  "folder_edit.music_try": "Dengarkan",
+  "folder_edit.sounds": "Efek suara saat pergantian adegan",
+  "folder_edit.error.music_unusable": "File ini tidak memiliki suara yang dapat digunakan. Pilih file musik lain."
 }

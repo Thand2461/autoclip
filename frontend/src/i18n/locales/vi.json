@@ -3537,5 +3537,12 @@
   "folder_edit.error.picture_unreachable": "Không kết nối được kho hình. Hãy kiểm tra mạng rồi thử lại.",
   "folder_edit.error.picture_unusable": "Không dùng được tệp hình này. Hãy chọn tệp khác.",
   "folder_edit.error.picture_expired": "Kết quả tìm hình đã cũ. Hãy tìm lại.",
-  "folder_edit.weak_listening": "Model nghe {{model}} hay chép sai lời. Hãy dùng large-v3-turbo để kịch bản đúng hơn."
+  "folder_edit.weak_listening": "Model nghe {{model}} hay chép sai lời. Hãy dùng large-v3-turbo để kịch bản đúng hơn.",
+  "folder_edit.music_calm": "Nhẹ nhàng",
+  "folder_edit.music_bright": "Vui tươi",
+  "folder_edit.music_drive": "Sôi động",
+  "folder_edit.music_own": "Của bạn",
+  "folder_edit.music_try": "Nghe thử",
+  "folder_edit.sounds": "Tiếng động khi chuyển cảnh",
+  "folder_edit.error.music_unusable": "Tệp này không có âm thanh dùng được. Hãy chọn tệp nhạc khác."
 }

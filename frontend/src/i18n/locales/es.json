@@ -3537,5 +3537,12 @@
   "folder_edit.error.picture_unreachable": "No se pudo conectar con el banco de imágenes. Revisa la conexión e inténtalo de nuevo.",
   "folder_edit.error.picture_unusable": "Este archivo de imagen no se puede usar. Elige otro.",
   "folder_edit.error.picture_expired": "Estos resultados han caducado. Busca de nuevo.",
-  "folder_edit.weak_listening": "El modelo de voz {{model}} suele equivocarse. Usa large-v3-turbo para un guion más preciso."
+  "folder_edit.weak_listening": "El modelo de voz {{model}} suele equivocarse. Usa large-v3-turbo para un guion más preciso.",
+  "folder_edit.music_calm": "Tranquila",
+  "folder_edit.music_bright": "Alegre",
+  "folder_edit.music_drive": "Enérgica",
+  "folder_edit.music_own": "La tuya",
+  "folder_edit.music_try": "Escuchar",
+  "folder_edit.sounds": "Efectos de sonido al cambiar de escena",
+  "folder_edit.error.music_unusable": "Este archivo no tiene sonido utilizable. Elige otro archivo de música."
 }

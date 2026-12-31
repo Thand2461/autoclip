@@ -3537,5 +3537,12 @@
   "folder_edit.error.picture_unreachable": "無法連線到圖庫。請檢查網路後重試。",
   "folder_edit.error.picture_unusable": "無法使用此圖片檔案。請選擇其他檔案。",
   "folder_edit.error.picture_expired": "搜尋結果已過期。請重新尋找。",
-  "folder_edit.weak_listening": "語音模型 {{model}} 經常聽錯。請使用 large-v3-turbo，讓腳本更準確。"
+  "folder_edit.weak_listening": "語音模型 {{model}} 經常聽錯。請使用 large-v3-turbo，讓腳本更準確。",
+  "folder_edit.music_calm": "舒緩",
+  "folder_edit.music_bright": "明快",
+  "folder_edit.music_drive": "動感",
+  "folder_edit.music_own": "自選",
+  "folder_edit.music_try": "試聽",
+  "folder_edit.sounds": "轉場音效",
+  "folder_edit.error.music_unusable": "此檔案沒有可用的聲音。請選擇其他音樂檔案。"
 }

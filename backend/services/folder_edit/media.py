@@ -35,7 +35,7 @@ def ffmpeg(*args: Any, cwd: Path | None = None) -> None:
 def probe(path: Path) -> dict[str, Any] | None:
     """Duration, size and audio of a playable video; None for anything else."""
     proc = run([get_ffprobe_path(), "-v", "error", "-show_entries",
-                "stream=codec_type,width,height:stream_disposition=attached_pic:format=duration", "-of", "json", path], timeout=60)
+                "stream=codec_type,width,height,color_transfer:stream_disposition=attached_pic:format=duration", "-of", "json", path], timeout=60)
     try:
         data = json.loads(proc.stdout or b"{}")
         duration = float(data["format"]["duration"])
@@ -46,7 +46,13 @@ def probe(path: Path) -> dict[str, Any] | None:
     if duration <= 0.5:
         return None
     return {"duration": round(duration, 3), "width": video["width"], "height": video["height"],
+            "hdr": video.get("color_transfer") in ("arib-std-b67", "smpte2084"),
             "has_audio": any(s["codec_type"] == "audio" for s in streams)}
+
+
+def has_sound(path: Path) -> bool:
+    proc = run([get_ffprobe_path(), "-v", "error", "-select_streams", "a", "-show_entries", "stream=codec_name", "-of", "csv=p=0", path], timeout=60)
+    return bool(proc.stdout.strip())
 
 
 def digest(path: Path) -> str:

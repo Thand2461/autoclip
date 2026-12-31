@@ -3537,5 +3537,12 @@
   "folder_edit.error.picture_unreachable": "Kan de beeldbank niet bereiken. Controleer je verbinding en probeer het opnieuw.",
   "folder_edit.error.picture_unusable": "Dit afbeeldingsbestand is niet bruikbaar. Kies een ander.",
   "folder_edit.error.picture_expired": "Deze zoekresultaten zijn verouderd. Zoek opnieuw.",
-  "folder_edit.weak_listening": "Spraakmodel {{model}} verstaat woorden vaak verkeerd. Gebruik large-v3-turbo voor een nauwkeuriger script."
+  "folder_edit.weak_listening": "Spraakmodel {{model}} verstaat woorden vaak verkeerd. Gebruik large-v3-turbo voor een nauwkeuriger script.",
+  "folder_edit.music_calm": "Rustig",
+  "folder_edit.music_bright": "Vrolijk",
+  "folder_edit.music_drive": "Energiek",
+  "folder_edit.music_own": "Eigen",
+  "folder_edit.music_try": "Luisteren",
+  "folder_edit.sounds": "Geluidseffecten bij scènewissels",
+  "folder_edit.error.music_unusable": "Dit bestand heeft geen bruikbaar geluid. Kies een ander muziekbestand."
 }

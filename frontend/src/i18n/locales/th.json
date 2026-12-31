@@ -3537,5 +3537,12 @@
   "folder_edit.error.picture_unreachable": "เชื่อมต่อคลังภาพไม่ได้ โปรดตรวจสอบเครือข่ายแล้วลองใหม่",
   "folder_edit.error.picture_unusable": "ใช้ไฟล์ภาพนี้ไม่ได้ โปรดเลือกไฟล์อื่น",
   "folder_edit.error.picture_expired": "ผลการค้นหาหมดอายุแล้ว โปรดค้นหาใหม่",
-  "folder_edit.weak_listening": "โมเดลเสียง {{model}} มักฟังคำผิด ใช้ large-v3-turbo เพื่อให้สคริปต์แม่นยำขึ้น"
+  "folder_edit.weak_listening": "โมเดลเสียง {{model}} มักฟังคำผิด ใช้ large-v3-turbo เพื่อให้สคริปต์แม่นยำขึ้น",
+  "folder_edit.music_calm": "ผ่อนคลาย",
+  "folder_edit.music_bright": "สดใส",
+  "folder_edit.music_drive": "เร้าใจ",
+  "folder_edit.music_own": "ของคุณ",
+  "folder_edit.music_try": "ลองฟัง",
+  "folder_edit.sounds": "เสียงประกอบตอนเปลี่ยนฉาก",
+  "folder_edit.error.music_unusable": "ไฟล์นี้ไม่มีเสียงที่ใช้ได้ โปรดเลือกไฟล์เพลงอื่น"
 }

@@ -3537,5 +3537,12 @@
   "folder_edit.error.picture_unreachable": "चित्र संग्रह से कनेक्ट नहीं हो सका। नेटवर्क जाँचकर फिर कोशिश करें।",
   "folder_edit.error.picture_unusable": "इस चित्र फ़ाइल का इस्तेमाल नहीं हो सकता। दूसरी चुनें।",
   "folder_edit.error.picture_expired": "ये खोज परिणाम पुराने हो गए हैं। फिर से खोजें।",
-  "folder_edit.weak_listening": "स्पीच मॉडल {{model}} अक्सर शब्द गलत सुनता है। ज़्यादा सही स्क्रिप्ट के लिए large-v3-turbo इस्तेमाल करें।"
+  "folder_edit.weak_listening": "स्पीच मॉडल {{model}} अक्सर शब्द गलत सुनता है। ज़्यादा सही स्क्रिप्ट के लिए large-v3-turbo इस्तेमाल करें।",
+  "folder_edit.music_calm": "शांत",
+  "folder_edit.music_bright": "खुशनुमा",
+  "folder_edit.music_drive": "जोशीला",
+  "folder_edit.music_own": "अपना संगीत",
+  "folder_edit.music_try": "सुनें",
+  "folder_edit.sounds": "दृश्य बदलने पर ध्वनि प्रभाव",
+  "folder_edit.error.music_unusable": "इस फ़ाइल में इस्तेमाल लायक आवाज़ नहीं है। दूसरी संगीत फ़ाइल चुनें।"
 }

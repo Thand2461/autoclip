@@ -3537,5 +3537,12 @@
   "folder_edit.error.picture_unreachable": "Die Bilddatenbank ist nicht erreichbar. Prüfe die Verbindung und versuche es erneut.",
   "folder_edit.error.picture_unusable": "Diese Bilddatei kann nicht verwendet werden. Wähle eine andere.",
   "folder_edit.error.picture_expired": "Diese Suchergebnisse sind veraltet. Suche erneut.",
-  "folder_edit.weak_listening": "Das Sprachmodell {{model}} versteht Wörter oft falsch. Nutze large-v3-turbo für ein genaueres Skript."
+  "folder_edit.weak_listening": "Das Sprachmodell {{model}} versteht Wörter oft falsch. Nutze large-v3-turbo für ein genaueres Skript.",
+  "folder_edit.music_calm": "Ruhig",
+  "folder_edit.music_bright": "Fröhlich",
+  "folder_edit.music_drive": "Treibend",
+  "folder_edit.music_own": "Eigene",
+  "folder_edit.music_try": "Anhören",
+  "folder_edit.sounds": "Soundeffekte bei Szenenwechseln",
+  "folder_edit.error.music_unusable": "Diese Datei enthält keinen nutzbaren Ton. Wähle eine andere Musikdatei."
 }

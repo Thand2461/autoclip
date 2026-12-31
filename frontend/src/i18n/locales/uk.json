@@ -3537,5 +3537,12 @@
   "folder_edit.error.picture_unreachable": "Не вдалося з’єднатися з фотобанком. Перевірте мережу та спробуйте ще раз.",
   "folder_edit.error.picture_unusable": "Цей файл зображення не можна використати. Виберіть інший.",
   "folder_edit.error.picture_expired": "Результати пошуку застаріли. Виконайте пошук знову.",
-  "folder_edit.weak_listening": "Модель мовлення {{model}} часто помиляється у словах. Використовуйте large-v3-turbo для точнішого сценарію."
+  "folder_edit.weak_listening": "Модель мовлення {{model}} часто помиляється у словах. Використовуйте large-v3-turbo для точнішого сценарію.",
+  "folder_edit.music_calm": "Спокійна",
+  "folder_edit.music_bright": "Весела",
+  "folder_edit.music_drive": "Енергійна",
+  "folder_edit.music_own": "Власна",
+  "folder_edit.music_try": "Прослухати",
+  "folder_edit.sounds": "Звукові ефекти під час зміни сцен",
+  "folder_edit.error.music_unusable": "У цьому файлі немає придатного звуку. Виберіть інший музичний файл."
 }

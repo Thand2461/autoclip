@@ -3537,5 +3537,12 @@
   "folder_edit.error.picture_unreachable": "素材ライブラリに接続できません。ネットワークを確認して、もう一度お試しください。",
   "folder_edit.error.picture_unusable": "この画像ファイルは使えません。別のファイルを選んでください。",
   "folder_edit.error.picture_expired": "検索結果の有効期限が切れました。もう一度検索してください。",
-  "folder_edit.weak_listening": "音声モデル {{model}} は聞き間違いが多めです。より正確な台本には large-v3-turbo を使ってください。"
+  "folder_edit.weak_listening": "音声モデル {{model}} は聞き間違いが多めです。より正確な台本には large-v3-turbo を使ってください。",
+  "folder_edit.music_calm": "穏やか",
+  "folder_edit.music_bright": "明るい",
+  "folder_edit.music_drive": "勢いがある",
+  "folder_edit.music_own": "自分の曲",
+  "folder_edit.music_try": "試聴",
+  "folder_edit.sounds": "場面転換の効果音",
+  "folder_edit.error.music_unusable": "このファイルには使える音声がありません。別の音楽ファイルを選んでください。"
 }
