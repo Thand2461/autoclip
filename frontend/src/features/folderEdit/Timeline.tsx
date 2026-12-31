@@ -4,7 +4,7 @@ import { Btn } from '../../ui'
 import { folderEditApi, type EditJob, type EditScene, type RenderedScene, type SceneSound } from './api'
 import { asPlaced, follow, move, place, putSound, slide, soundsOf, split, toScene, totalOf, trim, type Part, type Placed } from './layout'
 
-type Kind = 'scene' | 'headline' | 'picture' | 'sound'
+type Kind = 'scene' | 'headline' | 'picture' | 'graphic' | 'sound'
 export interface Selected { kind: Kind; scene: string; index: number }
 type Action = 'move' | 'start' | 'end'
 interface Drag { selected: Selected; action: Action; from: number; by: number; scenes: EditScene[]; moved: boolean }
@@ -39,6 +39,10 @@ function applyDrag(drag: Drag, rendered: RenderedScene[], clips: EditJob['clips'
     const [start, end] = slide([scene.picture.start, scene.picture.end], bounds, action, by)
     return patch({ picture: { ...scene.picture, start, end } })
   }
+  if (selected.kind === 'graphic' && scene.graphic) {
+    const [start, end] = slide([scene.graphic.start, scene.graphic.end], bounds, action, by)
+    return patch({ graphic: { ...scene.graphic, start, end } })
+  }
   if (selected.kind === 'headline') {
     const [headline_start, headline_end] = slide(headlineRange(scene), bounds, action, by)
     return patch({ headline_start, headline_end })
@@ -59,7 +63,7 @@ interface Props {
   video: React.RefObject<HTMLVideoElement | null>
   disabled: boolean
   /** Which tracks the current options use. */
-  shows: { headline: boolean; pictures: boolean; sounds: boolean; music: string }
+  shows: { headline: boolean; graphics: boolean; pictures: boolean; sounds: boolean; music: string }
   history: { undo?: () => void; redo?: () => void }
   changed: boolean
   onRender: () => void
@@ -127,6 +131,7 @@ const Timeline: React.FC<Props> = ({ job, scenes, onChange, video, disabled, sho
       if (scene.id !== id) return scene
       if (kind === 'headline') return { ...scene, headline: '', headline_start: null, headline_end: null }
       if (kind === 'picture') return { ...scene, picture: null }
+      if (kind === 'graphic') return { ...scene, graphic: null }
       return { ...scene, sounds: soundsOf(scene, rendered).filter((_, i) => i !== index) }
     }))
   }
@@ -217,6 +222,14 @@ const Timeline: React.FC<Props> = ({ job, scenes, onChange, video, disabled, sho
       const own: Selected = { kind: 'headline', scene: item.scene.id, index: 0 }
       const [left, size] = span(item, headlineRange(item.scene))
       return <div key={item.scene.id} {...block(own, item.scene.headline, left, size)}>{item.scene.headline}{handles(own)}</div>
+    })] as [string, React.ReactNode]] : []),
+    ...(shows.graphics && placed.some(item => item.scene.graphic) ? [[t('folder_edit.graphic'), placed.map(item => {
+      const { graphic } = item.scene
+      if (!graphic) return null
+      const own: Selected = { kind: 'graphic', scene: item.scene.id, index: 0 }
+      const [left, size] = span(item, [graphic.start, graphic.end])
+      const label = graphic.main || graphic.place || graphic.over || t(`folder_edit.graphic_${graphic.kind}`)
+      return <div key={item.scene.id} {...block(own, label, left, size)}>{label}{handles(own)}</div>
     })] as [string, React.ReactNode]] : []),
     ...(shows.pictures ? [[t('folder_edit.picture'), placed.map(item => {
       const { picture } = item.scene

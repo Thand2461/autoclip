@@ -13,19 +13,21 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
 
-from PIL import ImageFont
+from PIL import Image, ImageFont
 
 from backend.services.studio import subject_matte
 from backend.utils.ffmpeg_utils import get_ffmpeg_path
 
-from . import media, stumbles
+from . import graphics, media, stumbles
 
 W, H, FPS = 1080, 1920, 30
 FONTS = Path(__file__).resolve().parents[2] / "assets" / "fonts"
-HEADLINE_FONT, CAPTION_FONT, NARROW_FONT = "Anton-Regular.ttf", "Montserrat-ExtraBold.ttf", "BarlowCondensed-Black.ttf"
+HEADLINE_FONT, CAPTION_FONT, NARROW_FONT, BAR_FONT = "Anton-Regular.ttf", "Montserrat-ExtraBold.ttf", "BarlowCondensed-Black.ttf", "Inter-ExtraBold.ttf"
+BAR = {"left": 134, "width": 22, "text": 180, "right": 900, "middle": 1288, "size": 60, "line": 70, "pad": 26}  # captions beside an upright bar
+EDGES = {"leak": (22, 8), "white": (8, 4), "black": (12, 6)}  # light laid over the moment a graphic comes or goes: number of frames, and which one is the moment
 MATTE_W, MATTE_H = 270, 480
 WORDS_PER_CAPTION = 4
-RECIPE = 3  # raise it when a change here makes scenes look different, so finished scenes are rendered again
+RECIPE = 4  # raise it when a change here makes scenes look different, so finished scenes are rendered again
 SOUNDS = Path(__file__).resolve().parents[2] / "assets" / "sounds"
 VOICE_LUFS, MUSIC_LUFS = -14.0, -24.0  # the music also ducks under speech
 EFFECTS = {"whoosh": 0.22, "pop": 0.22, "hit": 0.4}
@@ -47,7 +49,11 @@ def _ass_color(value: str) -> str:
 def look_of(options: dict[str, Any]) -> dict[str, Any]:
     """The chosen text style, with what a sample video taught on top of it."""
     base = {"font": "Montserrat ExtraBold", "words": WORDS_PER_CAPTION, "margin": 470, "pill": None, "plate": "&H00151210", **STYLES[options["style"]]}
-    learned = (options.get("sample") or {}).get("captions")
+    sample = options.get("sample") or {}
+    learned = sample.get("captions")
+    if sample.get("layout") == "bar":
+        theme = {**graphics.THEME, **(sample.get("theme") or {})}
+        return {**base, "layout": "bar", "words": 11, "active": _ass_color(theme["accent"]), "headline": _ass_color(theme["accent"]), "upper": bool(learned and learned["upper"])}
     if not learned:
         return base
     color, accent = _ass_color(learned["color"]), _ass_color(learned["accent"]) if learned["accent"] else None
@@ -95,8 +101,42 @@ def remap(parts: list[tuple[float, float]], at: float) -> float:
     return done
 
 
-def caption_ass(captions: list[dict[str, Any]], parts: list[tuple[float, float]], look: dict[str, Any], window: tuple[float, float] | None = None) -> str:
-    """``window`` limits the captions to that part of the scene."""
+def marked(words: list[str], phrases: list[str]) -> set[int]:
+    """Which words belong to one of the phrases to stress."""
+    found: set[int] = set()
+    plain = [re.sub(r"[^\w%]", "", word).casefold() for word in words]
+    for phrase in phrases:
+        wanted = [re.sub(r"[^\w%]", "", word).casefold() for word in phrase.split()]
+        for i in range(len(plain) - len(wanted) + 1):
+            if wanted and plain[i:i + len(wanted)] == wanted:
+                found |= set(range(i, i + len(wanted)))
+    return found
+
+
+def _bar_events(words: list[str], stressed: set[int], start: float, end: float, look: dict[str, Any]) -> list[str]:
+    """Up to three lines from the left, with an upright bar in front of them."""
+    font = ImageFont.truetype(str(FONTS / BAR_FONT), BAR["size"])
+    lines: list[list[int]] = [[]]
+    for i, word in enumerate(words):
+        if lines[-1] and font.getlength(" ".join(words[k] for k in [*lines[-1], i])) > BAR["right"] - BAR["text"]:
+            lines.append([])
+        lines[-1].append(i)
+    high = len(lines) * BAR["line"]
+    top = BAR["middle"] - high // 2
+    tall = high + 2 * BAR["pad"]
+    when, colour = f"{_clock(start)},{_clock(end)}", look["active"]
+    # The bar grows from its middle, then the lines slide out from behind it.
+    events = [f"Dialogue: 2,{when},B,,0,0,0,,{{\\an4\\pos({BAR['left']},{BAR['middle']})\\bord0\\p1\\c{colour}\\fscy30\\t(0,130,\\fscy100)}}m 0 0 l {BAR['width']} 0 {BAR['width']} {tall} 0 {tall}"]
+    for n, line in enumerate(lines):
+        text = " ".join(f"{{\\c{colour}}}{words[i]}{{\\c{look['caption']}}}" if i in stressed else words[i] for i in line)
+        y, begin = top + n * BAR["line"] + BAR["line"] // 2, 60 + 50 * n
+        events.append(f"Dialogue: 1,{when},B,,0,0,0,,{{\\an4\\clip({BAR['left'] + BAR['width']},0,{W},{H})\\move({BAR['text'] - 260},{y},{BAR['text']},{y},{begin},{begin + 200})\\fad(100,0)}}{text}")
+    return events
+
+
+def caption_ass(captions: list[dict[str, Any]], parts: list[tuple[float, float]], look: dict[str, Any], window: tuple[float, float] | None = None,
+                hidden: tuple[float, float] | None = None) -> str:
+    """``window`` limits the captions to that part of the scene, ``hidden`` keeps them out of one."""
     border = 3 if look["box"] else 1
     header = (f"Style: C,{look['font']},{look['size']},{look['caption']},{look['caption']},{look['plate']},&H80000000,0,0,0,0,"
               f"100,100,0,0,{border},{look['outline']},{0 if look['box'] else 2},2,90,90,{look['margin']},1")
@@ -105,6 +145,9 @@ def caption_ass(captions: list[dict[str, Any]], parts: list[tuple[float, float]]
         on, off = f"{{\\3c{look['pill']}\\bord{round(look['size'] * 0.17)}\\shad0}}", f"{{\\3c{look['plate']}\\bord{look['outline']}\\shad2}}"
     elif look["pill"]:
         on = f"{{\\c{look['pill']}}}"
+    bar = look.get("layout") == "bar"
+    if bar:  # Inter's line is 1.21 times its size, which is what libass measures
+        header = f"Style: B,Inter ExtraBold,{round(BAR['size'] * 1.21)},{look['caption']},{look['caption']},&H90000000,&H70000000,0,0,0,0,100,100,0,0,1,1.5,3,4,0,0,0,1"
     events = []
     for cue in captions:
         end = remap(parts, cue["end"])
@@ -123,13 +166,20 @@ def caption_ass(captions: list[dict[str, Any]], parts: list[tuple[float, float]]
             times = list(itertools.pairwise([*starts, max(end, starts[-1])]))
         if window:
             times = [(max(a, window[0]), min(b, window[1])) for a, b in times]
+        if hidden:
+            times = [(a, a) if hidden[0] - 0.05 <= (a + b) / 2 <= hidden[1] + 0.05 else (a, b) for a, b in times]
         kept = [i for i, (a, b) in enumerate(times) if b - a > 0.08]  # a trimmed scene no longer holds every word
         if not kept:
             continue
+        stressed = marked(words, cue.get("marks") or [])
+        stressed = {i - kept[0] for i in stressed}
         words, times = words[kept[0]:kept[-1] + 1], times[kept[0]:kept[-1] + 1]
         count = max(1, round(len(words) / look["words"]))
         edges = [round(i * len(words) / count) for i in range(count + 1)]
         for low, high in itertools.pairwise(edges):
+            if bar:
+                events += _bar_events(words[low:high], {i - low for i in stressed if low <= i < high}, times[low][0], times[high - 1][1], look)
+                continue
             if look["active"] == look["caption"] and not look["pill"]:
                 events.append(f"Dialogue: 0,{_clock(times[low][0])},{_clock(times[high - 1][1])},C,,0,0,0,,{{\\fad(60,0)}}{' '.join(words[low:high])}")
                 continue
@@ -234,13 +284,18 @@ def plan_scene(index: int, scene: dict[str, Any], clip: dict[str, Any], levels: 
     parts = stumbles.subtract(parts, cuts) or parts
     parts = [(a, a + max(1, round((b - a) * FPS)) / FPS) for a, b in parts]
 
-    window = None
-    picture = scene.get("picture") if options.get("pictures", True) else None
+    window, graphic = None, None
+    if options.get("graphics", True) and scene.get("graphic"):
+        window = _window(parts, scene["graphic"])
+        graphic = graphics.drawn(scene["graphic"], pictures) if window else None
+    picture = scene.get("picture") if options.get("pictures", True) and not graphic else None
     path = pictures / picture["file"] if picture and picture.get("file") else None
     if path and path.is_file():
-        window = (remap(parts, picture["start"]), remap(parts, picture["end"]))
+        window = remap(parts, picture["start"]), remap(parts, picture["end"])
         if window[1] - window[0] < 0.5:
             window = None
+    elif not graphic:
+        window = None
 
     total = sum(b - a for a, b in parts)
     text_at = (0.0, total)
@@ -251,17 +306,80 @@ def plan_scene(index: int, scene: dict[str, Any], clip: dict[str, Any], levels: 
     look = look_of(options)
     # A picture hides captions that are part of the clip, so it brings its own.
     show = options["captions"] == "on" or (options["captions"] == "auto" and not clip.get("burned_captions"))
-    text = caption_ass(captions, parts, look, None if show else window) if show or (window and options["captions"] == "auto") else ""
+    if graphic:  # it has its own words
+        text = caption_ass(captions, parts, look, hidden=window) if show else ""
+    else:
+        text = caption_ass(captions, parts, look, None if show else window) if show or (window and options["captions"] == "auto") else ""
     pace = (options.get("sample") or {}).get("shot") if options.get("zoom", True) else None
     pieces = [(a, b, 1.12 if (index + number) % 2 else 1.0) for a, b, number in shots(parts, captions, pace)] if pace else None
     plan = {
-        "start": start, "end": end, "parts": parts, "length": total, "window": window, "picture": path if window else None,
+        "start": start, "end": end, "parts": parts, "length": total, "window": window, "picture": path if window and not graphic else None, "graphic": None, "edges": [],
         "zoom": 1.08 if index % 2 and options.get("zoom", True) else 1.0, "pieces": pieces, "look": look, "captions": text,
         "headline": _plain(scene.get("headline") or "").upper() if options.get("headline", True) else "", "text_at": text_at,
     }
     plan["base_key"] = _key(clip["file"], bool(clip.get("hdr")), start, end, parts, pieces or plan["zoom"])
-    plan["key"] = _key(plan["base_key"], plan["headline"], text_at, look["headline"], text, window, path.name if window else None)
+    if graphic:
+        # Item times become seconds of the graphic. What stays the same keeps its key, so it is not drawn twice.
+        at = [None if item.get("at") is None else round(remap(parts, item["at"]) - window[0], 2) for item in graphic["items"]]
+        theme = (options.get("sample") or {}).get("theme") or {}
+        described = {key: graphic.get(key) for key in ("kind", "over", "main", "under", "icon", "source", "place", "file", "mark", "share", "total", "light")}
+        described["items"] = [{**item, "at": moment} for item, moment in zip(graphic["items"], at, strict=True)]
+        frames = max(1, round((window[1] - window[0]) * FPS))
+        plan["graphic"] = {"key": _key(graphics.drawing(), described, theme, frames), "described": described, "theme": theme, "frames": frames}
+    plan["key"] = _key(plan["base_key"], plan["headline"], text_at, look["headline"], text, window, path.name if plan["picture"] else plan["graphic"] and plan["graphic"]["key"])
     return plan
+
+
+def _window(parts: list[tuple[float, float]], item: dict[str, Any]) -> tuple[float, float] | None:
+    window = remap(parts, item["start"]), remap(parts, item["end"])
+    total = sum(b - a for a, b in parts)
+    # A graphic for the whole scene also covers the short rests around the words.
+    window = 0.0 if window[0] < 0.3 else window[0], total if total - window[1] < 0.3 else window[1]
+    return window if window[1] - window[0] >= 0.5 else None
+
+
+def link(plans: list[dict[str, Any]], kind: str) -> None:
+    """Put the transition where the picture changes between the speaker and a graphic. Between two graphics it is a cut."""
+    covered = [(bool(plan["graphic"] and plan["window"][0] == 0), bool(plan["graphic"] and plan["window"][1] == plan["length"])) for plan in plans]
+    for i, plan in enumerate(plans):
+        found = []
+        before, after = i > 0 and covered[i - 1][1], i + 1 < len(plans) and covered[i + 1][0]
+        if plan["graphic"]:
+            start, end = plan["window"]
+            if start > 0 or i and not before:
+                found.append(("in", start))
+            if end < plan["length"] or i + 1 < len(plans) and not after:
+                found.append(("out", end))
+        else:
+            found += [("light", at) for at, shown in ((0.0, before), (plan["length"], after)) if shown]
+        if kind not in EDGES:
+            found = [edge for edge in found if edge[0] != "light"]
+        plan["edges"] = [(kind, *edge) for edge in found] if kind != "cut" else []
+        if plan["edges"]:
+            plan["key"] = _key(plan["key"], plan["edges"])
+
+
+def _lights(work: Path) -> None:
+    """Frames of the light laid over a change: a warm leak that crosses the picture, a white flash, a dip to black."""
+    glow = Image.radial_gradient("L").point([255 - v for v in range(256)])
+    small = (270, 480)
+    for name, (count, peak) in EDGES.items():
+        for n in range(count):
+            near = (n + 0.5) / peak if n < peak else (count - n - 0.5) / (count - peak)  # 0 at the ends, 1 at the moment
+            if name != "leak":
+                Image.new("RGBA", small, (*((255, 255, 255) if name == "white" else (0, 0, 0)), round(255 * min(1, near * 1.25)))).save(work / f"{name}-{n:02d}.png")
+                continue
+            across = (n + 0.5) / count
+            colour, cover = Image.new("RGB", small, (255, 112, 58)), Image.new("L", small, round(255 * near ** 1.6))
+            for size, tint, x, y, strength in ((1.9, (255, 92, 118), 1.15 - across, 0.75, 1.0), (1.5, (255, 176, 74), across * 1.3 - 0.15, 0.3, 1.0), (1.1, (255, 244, 214), across, 0.5, 0.95)):
+                side = round(small[1] * size)
+                spot = Image.new("L", small)
+                spot.paste(glow.resize((side, side)), (round(small[0] * x - side / 2), round(small[1] * y - side / 2)))
+                spot = spot.point([round(min(255, v * strength)) for v in range(256)])
+                colour.paste(Image.new("RGB", small, tint), (0, 0), spot)
+                cover = Image.composite(Image.new("L", small, 255), cover, spot.point([round(v * min(1, near * 1.5)) for v in range(256)]))
+            colour.putalpha(cover)
+            colour.save(work / f"leak-{n:02d}.png")
 
 
 def _cut(plan: dict[str, Any], clip: dict[str, Any], work: Path, target: Path) -> None:
@@ -285,6 +403,19 @@ def _cut(plan: dict[str, Any], clip: dict[str, Any], work: Path, target: Path) -
     temp.replace(target)
 
 
+def _arrival(plan: dict[str, Any]) -> tuple[str, str]:
+    """(filters, position) that let the picture fade or slide in and out."""
+    edges = {way: kind for kind, way, _ in plan["edges"] if kind in ("dissolve", "slide")}
+    if not edges:
+        return "", ""
+    a, b = plan["window"]
+    if "dissolve" in edges.values():
+        fades = {"in": ",fade=t=in:d=0.3:alpha=1", "out": f",fade=t=out:st={b - a - 0.3:.3f}:d=0.3:alpha=1"}
+        return "".join(fades[way] for way in edges), ""
+    moves = {"in": f"H*pow(1-min(1,(t-{a:.3f})/0.35),3)", "out": f"H*pow(max(0,(t-{b - 0.3:.3f})/0.3),3)"}
+    return "", f"x=0:y='{'+'.join(moves[way] for way in edges)}':"
+
+
 def render_scene(plan: dict[str, Any], clip: dict[str, Any], work: Path, cache: Path) -> Path:
     out = cache / f"{plan['key']}.scene.mov"
     if out.is_file():
@@ -296,15 +427,19 @@ def render_scene(plan: dict[str, Any], clip: dict[str, Any], work: Path, cache: 
     inputs, graph, last = ["-i", base], [], "0:v"
     if window:
         frames = max(1, round((window[1] - window[0]) * FPS))
-        if plan["picture"].suffix == ".mp4":
+        if plan["graphic"]:
+            inputs += ["-i", cache / f"{plan['graphic']['key']}.graphic.mp4"]
+            move = f"fps={FPS}"
+        elif plan["picture"].suffix == ".mp4":
             inputs += ["-stream_loop", -1, "-t", f"{frames / FPS:.4f}", "-i", plan["picture"]]
             move = f"fps={FPS}"
         else:
             inputs += ["-loop", 1, "-framerate", FPS, "-t", f"{frames / FPS:.4f}", "-i", plan["picture"]]
             move = f"zoompan=z='1+0.08*on/{frames}':x='(iw-iw/zoom)/2':y='(ih-ih/zoom)/2':d=1:s={W}x{H}:fps={FPS}"
         shown = f"enable='between(t,{window[0]:.4f},{window[1] - 0.5 / FPS:.4f})'"
-        graph.append(f"[1:v]{move},setsar=1,format=yuv420p,setpts=PTS-STARTPTS+{window[0]:.4f}/TB[pic];"
-                     f"[0:v][pic]overlay=eof_action=pass:{shown},format=yuv420p[p]")
+        soft, place = _arrival(plan)
+        graph.append(f"[1:v]{move},setsar=1,format={'yuva420p' if soft else 'yuv420p'}{soft},setpts=PTS-STARTPTS+{window[0]:.4f}/TB[pic];"
+                     f"[0:v][pic]overlay={place}eof_action=pass:{shown},format=yuv420p[p]")
         last = "p"
     if headline:
         if not matte.is_file():
@@ -330,6 +465,14 @@ def render_scene(plan: dict[str, Any], clip: dict[str, Any], work: Path, cache: 
         (work / f"{name}.cap.ass").write_text(plan["captions"], encoding="utf-8")
         graph.append(f"[{last}]ass={name}.cap.ass:fontsdir=fonts[c]")
         last = "c"
+    for n, (kind, _, at) in enumerate(edge for edge in plan["edges"] if edge[0] in EDGES):
+        # The light rises before the change and fades after it. At the edge of a scene the other part belongs to its neighbour.
+        before, index, frame = EDGES[kind][1], inputs.count("-i"), round(at * FPS)
+        first = max(0, before - frame)
+        inputs += ["-framerate", FPS, "-i", f"{kind}-%02d.png"]
+        graph.append(f"[{index}:v]trim=start_frame={first},setpts=PTS-STARTPTS+{(frame - before + first) / FPS:.4f}/TB,scale={W}:{H},format=yuva444p[l{n}];"
+                     f"[{last}][l{n}]overlay=eof_action=pass,format=yuv420p[e{n}]")
+        last = f"e{n}"
     # The finished scenes are joined without encoding again, so all of them need the same stream settings.
     graph.append(f"[{last}]format=yuv420p,setparams=range=tv:color_primaries=bt709:color_trc=bt709:colorspace=bt709[out]")
     temp = work / out.name
@@ -358,11 +501,11 @@ def scene_sounds(plans: list[dict[str, Any]], scenes: list[dict[str, Any]]) -> l
         else:
             if i == 0 and plan["headline"]:
                 events.append(("hit", 0.05))
-            elif i and (plan["headline"] or scene["clip"] != scenes[i - 1]["clip"]) and at - last_whoosh >= 2.5:
+            elif i and (plan["headline"] or plan.get("edges") or scene["clip"] != scenes[i - 1]["clip"]) and at - last_whoosh >= 2.5:
                 events.append(("whoosh", -0.2))
                 last_whoosh = at
             if plan["window"] and plan["window"][0] > 0.4:
-                events.append(("pop", plan["window"][0]))
+                events.append(("whoosh", plan["window"][0] - 0.2) if plan.get("edges") else ("pop", plan["window"][0]))
         found.append(events)
         at += plan["length"]
     return found
@@ -417,11 +560,15 @@ def render(job: dict[str, Any], folder: Path, progress: Callable[[float], None],
     shutil.rmtree(work, ignore_errors=True)
     (work / "fonts").mkdir(parents=True)
     cache.mkdir(exist_ok=True)
-    for name in (HEADLINE_FONT, CAPTION_FONT, NARROW_FONT):
+    for name in (HEADLINE_FONT, CAPTION_FONT, NARROW_FONT, BAR_FONT):
         shutil.copy(FONTS / name, work / "fonts" / name)
+    _lights(work)
     scenes, options = job["script"]["scenes"], job["options"]
     levels = {clip_id: media.loudness(folder / "work" / f"{clip_id}.wav") for clip_id in {scene["clip"] for scene in scenes}}
     plans = [plan_scene(i, scene, clips[scene["clip"]], levels[scene["clip"]], options, folder / "pictures") for i, scene in enumerate(scenes)]
+    link(plans, (options.get("sample") or {}).get("transition") or "cut")
+    drawing = [plan["graphic"] for plan in plans if plan["graphic"]]
+    share = 0.6 if any(not (cache / f"{graphic['key']}.graphic.mp4").is_file() for graphic in drawing) else 0.0
     done = 0
 
     def one(index: int) -> Path:
@@ -430,11 +577,14 @@ def render(job: dict[str, Any], folder: Path, progress: Callable[[float], None],
         output = render_scene(plans[index], clips[scenes[index]["clip"]], work, cache)
         with counting:
             done += 1
-            progress(done / (len(scenes) + 1))
+            progress(share + (1 - share) * done / (len(scenes) + 1))
         return output
 
     counting = threading.Lock()
     try:
+        if share:
+            graphics.make([(graphic["described"], graphic["frames"], cache / f"{graphic['key']}.graphic.mp4") for graphic in drawing], drawing[0]["theme"], folder / "pictures", check,
+                          lambda part: progress(share * part))
         # Two scenes with the same plan would write the same files, so each plan is rendered once.
         unique = list({plan["key"]: i for i, plan in enumerate(plans)}.values())
         with ThreadPoolExecutor(2, thread_name_prefix="folder-edit-scene") as pool:
@@ -462,7 +612,7 @@ def render(job: dict[str, Any], folder: Path, progress: Callable[[float], None],
                     raise
                 time.sleep(0.5)
         media.ffmpeg("-ss", min(1.0, info["duration"] / 2), "-i", folder / "final.mp4", "-frames:v", 1, "-vf", "scale=360:-2", folder / "poster.jpg")
-        used = {key for plan in plans for key in (plan["key"], plan["base_key"])}
+        used = {key for plan in plans for key in (plan["key"], plan["base_key"], plan["graphic"] and plan["graphic"]["key"])}
         for path in cache.iterdir():
             if path.name.split(".")[0] not in used:
                 path.unlink(missing_ok=True)

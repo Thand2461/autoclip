@@ -5,6 +5,7 @@ public-domain images only, so nothing in a finished video needs a written credit
 """
 from __future__ import annotations
 
+import html
 import json
 import re
 import threading
@@ -20,12 +21,13 @@ from PIL import Image, ImageFilter, ImageOps
 from backend.core.path_utils import get_data_directory
 
 from . import media, writers
-from .errors import EditError
+from .errors import Cancelled, EditError
 
 W, H = 1080, 1920
 MAX_BYTES = 80 << 20
 MAX_PIXELS = 80_000_000
-FILE = re.compile(r"^[0-9a-f]{12}\.(jpg|mp4)$")
+FILE = re.compile(r"^[0-9a-f]{12}\.(jpg|mp4|json)$")
+FREE = re.compile(r"^(cc0|pd|public domain|no restrictions|cc by(-sa)? \d)", re.IGNORECASE)
 _HEADERS = {"User-Agent": "AutoClip folder edit"}
 _lock = threading.Lock()
 _found: OrderedDict[str, dict[str, Any]] = OrderedDict()  # what the page may pick; the page never sends a URL
@@ -101,10 +103,28 @@ def _openverse(query: str) -> list[dict[str, Any]]:
     return found
 
 
-def search(query: str) -> list[dict[str, Any]]:
-    """Candidates without their download address; ``fetch`` takes the id."""
+def _commons(query: str) -> list[dict[str, Any]]:
+    """Photos of real people, places and things, with the credit their licence asks for."""
+    data = _json("https://commons.wikimedia.org/w/api.php", {
+        "action": "query", "format": "json", "generator": "search", "gsrsearch": f"{query} filetype:bitmap", "gsrnamespace": 6, "gsrlimit": 12,
+        "prop": "imageinfo", "iiprop": "url|size|extmetadata", "iiurlwidth": 1600, "iiextmetadatafilter": "LicenseShortName|Artist|ImageDescription"})
+    found = []
+    for page in sorted((data.get("query") or {}).get("pages", {}).values(), key=lambda page: page.get("index", 0)):
+        info = (page.get("imageinfo") or [{}])[0]
+        meta = {name: re.sub(r"<[^>]+>|\s+", " ", str(value.get("value") or "")).strip() for name, value in (info.get("extmetadata") or {}).items() if isinstance(value, dict)}
+        licence = meta.get("LicenseShortName", "")
+        if min(info.get("width") or 0, info.get("height") or 0) < 500 or not FREE.match(licence) or not str(info.get("thumburl")).startswith("https://"):
+            continue
+        title = re.sub(r"^File:|\.\w+$", "", page.get("title", ""))
+        found.append({"kind": "image", "title": f"{title}. {meta.get('ImageDescription', '')}"[:200], "thumb": info["thumburl"], "url": info["thumburl"],
+                      "credit": f"{html.unescape(meta.get('Artist', ''))[:60] or 'Wikimedia Commons'} / {licence}", "link": info.get("descriptionurl") or ""})
+    return found
+
+
+def search(query: str, *, real: bool = False) -> list[dict[str, Any]]:
+    """Candidates without their download address; ``fetch`` takes the id. ``real`` looks for a named person, place or thing."""
     key = pexels_key()
-    found = _pexels(query, key) if key else _openverse(query)
+    found = _commons(query) if real else _pexels(query, key) if key else _openverse(query)
     with _lock:
         for item in found:
             item["id"] = uuid.uuid4().hex[:12]
@@ -136,12 +156,25 @@ def _portrait(path: Path, target: Path, whole: bool) -> None:
     result.save(target, quality=90)
 
 
-def add(raw: Path, folder: Path, *, whole: bool = False) -> dict[str, Any]:
+def _card(path: Path, target: Path) -> None:
+    """The photo in its own shape, and a dark blurred copy to put behind it."""
+    with Image.open(path) as source_image:
+        if source_image.width * source_image.height > MAX_PIXELS:
+            raise ValueError("image is too large")
+        image = ImageOps.exif_transpose(source_image).convert("RGB")
+    ratio = image.width / image.height
+    if not 0.62 < ratio < 1.9:
+        image = _cover(image, round(image.height * 1.9), image.height) if ratio > 1 else _cover(image, image.width, round(image.width / 0.62))
+    ImageOps.contain(image, (1300, 1300), Image.Resampling.LANCZOS).save(target, quality=92)
+    _cover(image, W // 4, H // 4).filter(ImageFilter.GaussianBlur(9)).save(target.with_name(f"{target.stem}.back.jpg"), quality=88)
+
+
+def add(raw: Path, folder: Path, *, whole: bool = False, card: bool = False) -> dict[str, Any]:
     """Prepare a downloaded or uploaded file for rendering. ``whole`` keeps all of a wide image."""
     pictures = folder / "pictures"
     pictures.mkdir(exist_ok=True)
     name = uuid.uuid4().hex[:12]
-    info = media.probe(raw)
+    info = None if card else media.probe(raw)
     thumb = pictures / f"{name}.thumb.jpg"
     try:
         if info:
@@ -151,15 +184,18 @@ def add(raw: Path, folder: Path, *, whole: bool = False) -> dict[str, Any]:
             media.ffmpeg("-i", target, "-frames:v", 1, "-vf", "scale=180:-2", thumb)
             return {"file": target.name, "kind": "video"}
         target = pictures / f"{name}.jpg"
-        _portrait(raw, target, whole)
+        if card:
+            _card(raw, target)
+        else:
+            _portrait(raw, target, whole)
         with Image.open(target) as image:
-            image.resize((180, 320)).save(thumb, quality=85)
+            _cover(image, 180, 320).save(thumb, quality=85)
         return {"file": target.name, "kind": "image"}
     except (OSError, ValueError, RuntimeError, Image.DecompressionBombError) as exc:
         raise EditError("picture_unusable") from exc
 
 
-def fetch(candidate_id: str, folder: Path, check: Callable[[], None] = lambda: None) -> dict[str, Any]:
+def fetch(candidate_id: str, folder: Path, check: Callable[[], None] = lambda: None, *, card: bool = False) -> dict[str, Any]:
     with _lock:
         item = _found.get(candidate_id)
     if not item:
@@ -177,7 +213,7 @@ def fetch(candidate_id: str, folder: Path, check: Callable[[], None] = lambda: N
                     if size > MAX_BYTES:
                         raise EditError("picture_unusable")
                     target.write(chunk)
-        return {**add(raw, folder), "credit": item["credit"], "link": item["link"]}
+        return {**add(raw, folder, card=card), "credit": item["credit"], "link": item["link"]}
     except requests.RequestException as exc:
         raise EditError("picture_unreachable") from exc
     finally:
@@ -200,32 +236,57 @@ def _choose(wanted: list[tuple[str, str, list[dict[str, Any]]]], check: Callable
     return answer if isinstance(answer, dict) else {}
 
 
-def illustrate(scenes: list[dict[str, Any]], folder: Path, report: Callable[[float], None], check: Callable[[], None]) -> str:
-    """Find a file for each picture the script asked for. Returns the code of the last failure.
+def _open(item: dict[str, Any] | None) -> bool:
+    return bool(item and not item.get("file") and not item.get("tried"))
 
-    A missing picture never stops the video: the speaker simply stays on screen.
+
+def wanted(scene: dict[str, Any]) -> list[dict[str, Any]]:
+    """What still has to be found for this scene."""
+    graphic = scene.get("graphic")
+    return [item for item in (scene.get("picture"), graphic if graphic and graphic["kind"] in ("photo", "map") else None) if _open(item)]
+
+
+def _shown_credit(graphic: dict[str, Any], picked: dict[str, Any]) -> None:
+    """Free licences other than public domain ask for the name next to the photo."""
+    if not re.search(r"/ (cc0|pd|public domain|no restrictions)", picked["credit"], re.IGNORECASE):
+        graphic["source"] = " · ".join(part for part in (graphic.get("source"), f"© {picked['credit']}") if part)[:160]
+
+
+def illustrate(scenes: list[dict[str, Any]], folder: Path, report: Callable[[float], None], check: Callable[[], None]) -> str:
+    """Find a file for each picture, photo and map the script asked for. Returns the code of the last failure.
+
+    A missing one never stops the video: the speaker stays on screen, or the graphic shows its text alone.
     """
-    todo = [scene for scene in scenes if scene.get("picture") and not scene["picture"].get("file") and not scene["picture"].get("tried")]
+    from . import maps
+    todo = [(scene, item) for scene in scenes for item in wanted(scene)]
     results, problem = [], ""
-    for i, scene in enumerate(todo):
+    for i, (scene, item) in enumerate(todo):
         check()
-        picture = scene["picture"]
         try:
-            found = search(picture["query"])
+            if item.get("kind") == "map":
+                item.update(maps.prepare(item["place"], folder, check))
+                continue
+            card = item.get("kind") == "photo"
+            found = search(item["query"], real=True) if card else search(item["query"])
+            if card and not found:
+                found = [entry for entry in search(item["query"]) if entry["kind"] == "image"]
         except EditError as exc:
             problem, found = exc.code, []
-        line = " ".join(c["text"] for c in scene["captions"] if c["end"] > picture["start"] and c["start"] < picture["end"])
-        results.append((picture, line, found))
-        report((i + 1) / len(todo) / 2)
-    results = [result for result in results if result[2]]
+        finally:
+            report((i + 1) / len(todo) / 2)
+        line = " ".join(c["text"] for c in scene["captions"] if c["end"] > item["start"] and c["start"] < item["end"])
+        if found:
+            results.append((item, line, found))
     picks: dict[str, Any] = {}
     if results:
         check()
         try:
-            picks = _choose([(line, picture["query"], found) for picture, line, found in results], check)
+            picks = _choose([(line, item["query"], found) for item, line, found in results], check)
+        except Cancelled:
+            raise
         except Exception:
             problem = "picture_choice"
-    for n, (picture, _line, found) in enumerate(results, 1):
+    for n, (item, _line, found) in enumerate(results, 1):
         check()
         try:
             index = int(picks.get(str(n), 0))
@@ -233,10 +294,15 @@ def illustrate(scenes: list[dict[str, Any]], folder: Path, report: Callable[[flo
             index = 0
         if 1 <= index <= len(found):
             try:
-                picture.update(fetch(found[index - 1]["id"], folder, check))
+                card = item.get("kind") == "photo"
+                picked = fetch(found[index - 1]["id"], folder, check, **({"card": True} if card else {}))
+                if card:
+                    _shown_credit(item, picked)
+                    picked.pop("kind")
+                item.update(picked)
             except EditError as exc:
                 problem = exc.code
         report(0.5 + n / len(results) / 2)
-    for scene in todo:
-        scene["picture"]["tried"] = True
+    for _, item in todo:
+        item["tried"] = True
     return problem

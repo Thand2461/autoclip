@@ -10,7 +10,7 @@ from typing import Any
 
 from backend.core.failure_logging import failure_logger
 
-from . import drive, media, pictures, render, script, store
+from . import drive, media, pictures, render, research, script, store
 from .errors import Cancelled, EditError, reason
 
 logger = failure_logger(__name__)
@@ -61,11 +61,16 @@ def _run(job_id: str, rewrite: bool, note: str) -> None:
         _listen(job_id, folder, stage("listening"), check)
         job = store.get(job_id)
         if rewrite or not job["script"]:
+            facts, problem = [], ""
+            if (job["options"].get("sample") or {}).get("facts") and job["options"].get("facts", True) and script.directed(job["options"]):
+                stage("researching")
+                facts, problem = research.find(script.spoken(job["clips"]), note, check)
+                check()
             stage("writing")
-            result = script.write(job["clips"], job["options"], note, check)
+            result = {**script.write(job["clips"], job["options"], note, check, facts), "facts_problem": problem}
             check()
             job = store.update(job_id, script=result)
-        if job["options"].get("pictures") and any(_wants_picture(scene) for scene in job["script"]["scenes"]):
+        if any(pictures.wanted(scene) for scene in job["script"]["scenes"]):
             problem = pictures.illustrate(job["script"]["scenes"], folder, stage("illustrating"), check)
             job = store.update(job_id, script={**job["script"], "picture_problem": problem})
         duration = render.render(job, folder, stage("rendering"), check)
@@ -89,11 +94,6 @@ def whisper_model() -> str | None:
         return chosen.model if chosen.provider == "whisper_local" else None
     manager = get_model_manager()
     return next((name for name in ("large-v3", "large-v3-turbo", "medium", "small", "base", "tiny") if manager.get_local_model_path(name)), None)
-
-
-def _wants_picture(scene: dict[str, Any]) -> bool:
-    picture = scene.get("picture")
-    return bool(picture and not picture.get("file") and not picture.get("tried"))
 
 
 def _finish(job_id: str, status: str, error: dict | None) -> None:

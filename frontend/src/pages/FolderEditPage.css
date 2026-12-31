@@ -18,6 +18,30 @@
 .fe-samples button > span { display: grid; gap: 4px; min-width: 0; justify-items: start; }
 .fe-samples button > span > b { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fe-samples small { font-size: 12px; color: var(--ac-sub); }
+.fe-templates { align-items: stretch; border-bottom: 0; padding: 4px 0 8px; }
+.fe-templates > [role="radio"], .fe-templates > [role="radio"]:first-child { flex: 1 1 280px; max-width: none; align-items: flex-start; padding: 12px; }
+.fe-templates img { width: 72px; border-radius: 8px; }
+.fe-templates small { line-height: 1.5; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; }
+.fe-templates button > span > b { font-size: 14px; white-space: normal; }
+.fe-learn { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 8px; }
+.fe-learn input[type="file"] { display: none; }
+.fe-learn .ac-input { width: 240px; }
+.fe-details { margin: 4px 0 12px; font-size: 13px; line-height: 1.6; color: var(--ac-sub); }
+.fe-details summary { cursor: pointer; color: var(--ac-ink); }
+.fe-details p { margin: 8px 0 0; }
+.fe-details ul { margin: 8px 0 0; padding-left: 18px; }
+.fe-graphic { margin-top: 14px; padding: 14px; border: 1px solid var(--ac-line); border-radius: 12px; }
+.fe-graphic-head { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 10px; }
+.fe-graphic-head select { width: auto; }
+.fe-graphic-head .ac-btn { margin-left: auto; }
+.fe-check { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--ac-sub); }
+.fe-graphic-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; }
+.fe-graphic-fields span, .fe-graphic-items span { display: block; margin-bottom: 4px; font-size: 12px; color: var(--ac-muted); }
+.fe-graphic-items { display: block; margin-top: 10px; }
+.fe-graphic-items textarea { min-height: 0; }
+.fe-graphic .fe-picture-thumb { margin-top: 10px; }
+.fe-facts { margin: 0; padding-left: 18px; font-size: 13.5px; line-height: 1.7; }
+.fe-facts a { color: var(--ac-accent); }
 .fe-writers > [role="radio"], .fe-writers > [role="radio"]:first-child { padding: 8px 14px 8px 8px; }
 .fe-writers .ac-provider-mark img { width: 20px; aspect-ratio: auto; border-radius: 0; background: none; }
 .fe-writers .ac-provider-mark { display: grid; place-items: center; justify-items: center; }

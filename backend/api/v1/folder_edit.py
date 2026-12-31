@@ -11,16 +11,18 @@ from typing import Literal
 from fastapi import APIRouter, File, Form, HTTPException, Query, UploadFile
 from fastapi import Path as PathParam
 from fastapi.responses import FileResponse
-from pydantic import BaseModel, Field, ValidationError, model_validator
+from pydantic import BaseModel, Field, ValidationError, field_validator, model_validator
 
 from backend.services.folder_edit import (
     drive,
+    graphics,
     learn,
     media,
     pictures,
     render,
     runner,
     store,
+    study,
     writers,
 )
 from backend.services.folder_edit.errors import EditError
@@ -44,16 +46,38 @@ class LearnedCaptions(BaseModel):
     plate: str | None = Field(default=None, pattern=COLOR)
 
 
+class Theme(BaseModel):
+    accent: str = Field(pattern=COLOR)
+    strong: str = Field(pattern=COLOR)
+    dark: str = Field(pattern=COLOR)
+    dark2: str = Field(pattern=COLOR)
+
+
+class GraphicUse(BaseModel):
+    share: float = Field(ge=0, le=1)
+    kinds: list[Literal[graphics.KINDS]] = Field(max_length=len(graphics.KINDS))
+
+
 class Sample(BaseModel):
-    """What was learned from a sample video. An edit keeps its own copy, so it still renders after the sample is removed."""
+    """A template: ready-made, or learned from sample videos. An edit keeps its own copy, so it still renders after the template is removed."""
     id: str = Field(pattern=learn.ID.pattern)
     name: str = Field(max_length=120)
     shot: float | None = Field(default=None, ge=0.5, le=600)
     captions: LearnedCaptions | None = None
+    builtin: bool = False
+    summary: str = Field(default="", max_length=600)
+    outline: str = Field(default="", max_length=2000)
+    rules: str = Field(default="", max_length=4000)
+    layout: Literal["center", "bar"] = "center"
+    theme: Theme | None = None
+    graphics: GraphicUse | None = None
+    transition: Literal["cut", "leak", "white", "black", "dissolve", "slide"] = "cut"
+    headline: bool = True
+    facts: bool = False
 
 
 class Options(BaseModel):
-    target_seconds: int = Field(default=45, ge=10, le=180)
+    target_seconds: int = Field(default=45, ge=0, le=600)  # 0 keeps everything that is said
     style: Literal["bold", "clean", "box"] = "bold"
     captions: Literal["auto", "on", "off"] = "auto"
     headline: bool = True
@@ -65,6 +89,15 @@ class Options(BaseModel):
     music_volume: int = Field(default=0, ge=-12, le=12)  # dB
     sounds: bool = True
     sample: Sample | None = None
+    graphics: bool = True
+    facts: bool = True
+
+    @field_validator("target_seconds")
+    @classmethod
+    def _not_too_short(cls, value: int) -> int:
+        if 0 < value < 10:
+            raise ValueError("too short")
+        return value
 
 
 class Cut(BaseModel):
@@ -80,6 +113,7 @@ class Caption(BaseModel):
     full: str | None = Field(default=None, max_length=300)
     words: list[tuple[float, float]] | None = Field(default=None, max_length=100)
     cuts: list[Cut] | None = Field(default=None, max_length=50)
+    marks: list[str] | None = Field(default=None, max_length=5)
 
 
 class Picture(BaseModel):
@@ -91,6 +125,50 @@ class Picture(BaseModel):
     credit: str | None = Field(default=None, max_length=300)
     link: str | None = Field(default=None, max_length=1000)
     tried: bool = False
+
+
+class GraphicItem(BaseModel):
+    label: str = Field(max_length=60)
+    value: str = Field(default="", max_length=24)
+    icon: str = Field(default="", max_length=60)
+    at: float | None = Field(default=None, ge=0)
+
+
+class Graphic(BaseModel):
+    kind: Literal[graphics.KINDS]
+    start: float = Field(ge=0)
+    end: float = Field(ge=0)
+    over: str = Field(default="", max_length=70)
+    main: str = Field(default="", max_length=80)
+    under: str = Field(default="", max_length=80)
+    icon: str = Field(default="", max_length=60)
+    light: bool = False
+    items: list[GraphicItem] = Field(default=[], max_length=6)
+    mark: int = -1
+    share: float | None = Field(default=None, gt=0, le=1)
+    total: int | None = Field(default=None, ge=5, le=50)
+    place: str = Field(default="", max_length=80)
+    query: str = Field(default="", max_length=80)
+    source: str = Field(default="", max_length=160)
+    source_url: str = Field(default="", max_length=2000)
+    fact: str = Field(default="", max_length=10)
+    file: str | None = Field(default=None, pattern=pictures.FILE.pattern)
+    credit: str | None = Field(default=None, max_length=300)
+    link: str | None = Field(default=None, max_length=1000)
+    tried: bool = False
+
+    @model_validator(mode="after")
+    def _drawable(self):
+        """An edit in the page can leave too little to draw. Then the kind that needs less is used."""
+        made = graphics.clean(self.model_dump())
+        if made is None:
+            text = self.main or self.over or self.under or self.place or (self.items[0].label if self.items else "")
+            if not text:
+                raise ValueError("graphic has no text")
+            made = graphics.clean({"kind": "title", "main": text, "over": self.over if self.main else "", "icon": self.icon, "light": self.light})
+        for key, value in made.items():
+            setattr(self, key, [GraphicItem(**item) for item in value] if key == "items" else value)
+        return self
 
 
 class Sound(BaseModel):
@@ -106,6 +184,7 @@ class Scene(BaseModel):
     headline: str = Field(default="", max_length=40)
     captions: list[Caption] = Field(max_length=200)
     picture: Picture | None = None
+    graphic: Graphic | None = None
     headline_start: float | None = Field(default=None, ge=0)
     headline_end: float | None = Field(default=None, ge=0)
     sounds: list[Sound] | None = Field(default=None, max_length=50)
@@ -218,13 +297,16 @@ def list_samples():
 
 
 @router.post("/samples")
-async def add_sample(file: UploadFile = File()):
-    """Measure how a sample video is cut and captioned."""
+async def add_sample(file: list[UploadFile] = File(), name: str = Form(default="", max_length=120)):
+    """Learn a template from one or several videos that share a style."""
+    if len(file) > study.MOST:
+        raise HTTPException(422, {"code": "sample_too_many"})
     with tempfile.TemporaryDirectory(prefix="sample-", dir=store.root(), ignore_cleanup_errors=True) as folder:
-        video = Path(folder) / "sample"
-        await _save(file, video)
+        videos = [Path(folder) / f"sample-{n}" for n in range(len(file))]
+        for upload, video in zip(file, videos, strict=True):
+            await _save(upload, video)
         try:
-            return await asyncio.to_thread(learn.add, video, Path((file.filename or "").replace("\\", "/")).stem)
+            return await asyncio.to_thread(learn.add, videos, name.strip() or Path((file[0].filename or "").replace("\\", "/")).stem)
         except EditError as exc:
             raise HTTPException(422, {"code": exc.code}) from None
 

@@ -328,13 +328,13 @@ def test_shots_follow_the_learned_pace():
 def test_sample_api(client, tmp_path):
     video = _sample(tmp_path, render.look_of({"style": "bold"}))
     added = client.post("/folder-edits/samples", files={"file": ("Mẫu đẹp.mp4", video.read_bytes())}).json()
-    assert added["name"] == "Mẫu đẹp" and client.get("/folder-edits/samples").json() == [added]
+    assert added["name"] == "Mẫu đẹp" and client.get("/folder-edits/samples").json()[1:] == [added]
     assert client.get(f"/folder-edits/samples/{added['id']}/picture").headers["content-type"] == "image/jpeg"
     assert not list(store.root().glob("sample-*"))
     assert Options(sample=added).model_dump()["sample"]["captions"] == added["captions"]
     assert client.post("/folder-edits/samples", files={"file": ("a.mp4", b"text")}).json()["detail"]["code"] == "sample_unusable"
     assert client.delete(f"/folder-edits/samples/{added['id']}").json() == {"ok": True}
-    assert client.get("/folder-edits/samples").json() == [] and store.list_jobs() == []
+    assert client.get("/folder-edits/samples").json()[1:] == [] and store.list_jobs() == []
 
 
 def test_music_upload_and_preview(client):

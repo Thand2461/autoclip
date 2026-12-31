@@ -2,14 +2,20 @@ import React, { useEffect, useRef, useState } from 'react'
 import { Switch } from 'antd'
 import { t } from '../../i18n'
 import { Btn, Row, Segmented } from '../../ui'
-import { folderEditApi, type EditOptions } from './api'
-import SampleRow from './SampleRow'
+import { folderEditApi, type EditOptions, type LearnedSample } from './api'
 
 export const DEFAULT_OPTIONS: EditOptions = {
-  target_seconds: 45, style: 'bold', captions: 'auto', headline: true, cut_silence: true, cut_stumbles: true, pictures: true, zoom: true, music: 'calm', music_volume: 0, sounds: true,
+  target_seconds: 45, style: 'bold', captions: 'auto', headline: true, cut_silence: true, cut_stumbles: true, pictures: true, zoom: true, music: 'calm', music_volume: 0, sounds: true, graphics: true, facts: true,
 }
 
-const LENGTHS = [30, 45, 60, 90]
+/** The options that go with a template. */
+export const withTemplate = (options: EditOptions, sample: LearnedSample | null): EditOptions => ({
+  ...options, sample,
+  ...(sample?.graphics ? { target_seconds: 0, headline: !!sample.headline } : {}),
+  ...(!sample ? { target_seconds: options.target_seconds || DEFAULT_OPTIONS.target_seconds, headline: true } : {}),
+})
+
+const LENGTHS = [0, 30, 45, 60, 90, 180]
 
 /** Plays a built-in track so it can be chosen by ear. */
 const TryMusic: React.FC<{ name: string }> = ({ name }) => {
@@ -36,20 +42,18 @@ interface Props {
 
 const OptionRows: React.FC<Props> = ({ value, onChange, showLength = true, musicName, onMusicFile }) => {
   const set = (change: Partial<EditOptions>) => onChange({ ...value, ...change })
+  const directed = !!value.sample?.graphics
+  const switches = [...(directed ? ['graphics', ...(value.sample?.facts ? ['facts'] : [])] : []), 'sounds', 'headline', ...(directed && value.graphics !== false ? [] : ['pictures']), 'cut_stumbles', 'cut_silence', 'zoom'] as ('graphics' | 'facts' | 'sounds' | 'headline' | 'pictures' | 'cut_stumbles' | 'cut_silence' | 'zoom')[]
   return (
     <div className="ac-rows">
       {showLength && (
         <Row label={t('folder_edit.length')}>
           <Segmented size="sm" ariaLabel={t('folder_edit.length')} value={String(value.target_seconds)}
             onChange={v => set({ target_seconds: Number(v) })}
-            options={LENGTHS.map(n => ({ value: String(n), label: t('folder_edit.seconds', { n }) }))} />
+            options={LENGTHS.map(n => ({ value: String(n), label: n ? t('folder_edit.seconds', { n }) : t('folder_edit.length_all') }))} />
         </Row>
       )}
-      <SampleRow value={value.sample ?? null} onChange={sample => set({
-        sample,
-        ...(sample?.duration && showLength ? { target_seconds: LENGTHS.reduce((a, b) => (Math.abs(b - sample.duration!) < Math.abs(a - sample.duration!) ? b : a)) } : {}),
-      })} />
-      {!value.sample?.captions && <Row label={t('folder_edit.style')}>
+      {!value.sample?.captions && value.sample?.layout !== 'bar' && <Row label={t('folder_edit.style')}>
         <Segmented size="sm" ariaLabel={t('folder_edit.style')} value={value.style} onChange={style => set({ style })}
           options={(['bold', 'clean', 'box'] as const).map(v => ({ value: v, label: t(`folder_edit.style_${v}`) }))} />
       </Row>}
@@ -81,9 +85,9 @@ const OptionRows: React.FC<Props> = ({ value, onChange, showLength = true, music
             options={([['-6', 'low'], ['0', 'mid'], ['6', 'high']] as const).map(([v, name]) => ({ value: v, label: t(`folder_edit.volume_${name}`) }))} />
         </Row>
       )}
-      {(['sounds', 'headline', 'pictures', 'cut_stumbles', 'cut_silence', 'zoom'] as const).map(key => (
-        <Row key={key} label={t(`folder_edit.${key}`)} hint={key === 'pictures' || key === 'cut_stumbles' ? t(`folder_edit.${key}_hint`) : undefined}>
-          <Switch checked={value[key]} onChange={checked => set({ [key]: checked })} aria-label={t(`folder_edit.${key}`)} />
+      {switches.map(key => (
+        <Row key={key} label={t(`folder_edit.${key}`)} hint={key === 'pictures' || key === 'cut_stumbles' || key === 'facts' ? t(`folder_edit.${key}_hint`) : undefined}>
+          <Switch checked={value[key] ?? true} onChange={checked => set({ [key]: checked })} aria-label={t(`folder_edit.${key}`)} />
         </Row>
       ))}
     </div>

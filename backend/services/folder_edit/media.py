@@ -27,6 +27,11 @@ def run(cmd: list[Any], *, timeout: float = 1800, cwd: Path | None = None) -> su
                           cwd=str(cwd) if cwd else None, stdin=subprocess.DEVNULL, **_NO_WINDOW)
 
 
+def popen(cmd: list[str]) -> subprocess.Popen:
+    """A program that is fed through ``stdin``."""
+    return subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, **_NO_WINDOW)
+
+
 def ffmpeg(*args: Any, cwd: Path | None = None) -> None:
     proc = run([get_ffmpeg_path(), "-nostdin", "-v", "error", "-y", *args], cwd=cwd)
     if proc.returncode:

@@ -1,6 +1,7 @@
 import React from 'react'
 import { t } from '../../i18n'
 import { Btn } from '../../ui'
+import GraphicField from './GraphicField'
 import PictureField from './PictureField'
 import type { EditJob, EditScene } from './api'
 
@@ -58,7 +59,8 @@ const ScriptEditor: React.FC<{ job: EditJob; scenes: EditScene[]; onChange: (sce
               )}
               </React.Fragment>
             ))}
-            <PictureField jobId={job.id} scene={scene} disabled={disabled} onChange={picture => patch(index, { picture })} />
+            <GraphicField key={`graphic-${scene.id}`} jobId={job.id} scene={scene} disabled={disabled} onChange={graphic => patch(index, { graphic })} />
+            {!scene.graphic && <PictureField jobId={job.id} scene={scene} disabled={disabled} onChange={picture => patch(index, { picture })} />}
           </li>
         )
       })}

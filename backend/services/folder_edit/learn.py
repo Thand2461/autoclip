@@ -21,7 +21,7 @@ from PIL import Image, ImageChops, ImageFilter, ImageOps
 from backend.core.path_utils import get_data_directory
 from backend.utils.ffmpeg_utils import get_ffmpeg_path
 
-from . import media
+from . import media, templates
 from .errors import EditError
 
 ID = re.compile(r"^[0-9a-f]{12}$")
@@ -288,7 +288,7 @@ def measure(video: Path) -> dict[str, Any]:
             captions["base"] = captions["letters"] = None
     duration = min(MAX_SECONDS, info["duration"])
     shots = [b - a for a, b in itertools.pairwise([0.0, *cuts, duration])]
-    return {"duration": round(info["duration"], 1), "shot": round(max(0.8, statistics.median(shots)), 1) if len(shots) >= 4 else None, "captions": captions}
+    return {"cuts": cuts, "duration": round(info["duration"], 1), "shot": round(max(0.8, statistics.median(shots)), 1) if len(shots) >= 4 else None, "captions": captions}
 
 
 def _root() -> Path:
@@ -297,12 +297,13 @@ def _root() -> Path:
     return path
 
 
-def add(video: Path, name: str) -> dict[str, Any]:
-    """Measure a sample and keep the result with a small picture. The video itself is not kept."""
-    sample = {"id": uuid.uuid4().hex[:12], "name": name[:120], "created_at": time.time(), **measure(video)}
-    if not sample["shot"] and not sample["captions"]:
+def add(videos: list[Path], name: str) -> dict[str, Any]:
+    """Learn a template from sample videos and keep it with a small picture. The videos themselves are not kept."""
+    from .study import study
+    sample = {"id": uuid.uuid4().hex[:12], "name": name[:120], "created_at": time.time(), **study(videos)}
+    if not sample["shot"] and not sample["captions"] and not sample.get("summary"):
         raise EditError("sample_empty")
-    media.ffmpeg("-ss", min(1.0, sample["duration"] / 2), "-i", video, "-frames:v", 1, "-vf", "scale=240:-2", _root() / f"{sample['id']}.jpg")
+    media.ffmpeg("-ss", min(1.0, sample["duration"] / 2), "-i", videos[0], "-frames:v", 1, "-vf", "scale=240:-2", _root() / f"{sample['id']}.jpg")
     (_root() / f"{sample['id']}.json").write_text(json.dumps(sample, ensure_ascii=False), encoding="utf-8")
     return sample
 
@@ -314,10 +315,12 @@ def samples() -> list[dict[str, Any]]:
             found.append(json.loads(path.read_text(encoding="utf-8")))
         except (OSError, ValueError):
             continue
-    return sorted(found, key=lambda sample: sample["created_at"], reverse=True)
+    return [*templates.BUILT_IN, *sorted(found, key=lambda sample: sample["created_at"], reverse=True)]
 
 
 def picture(sample_id: str) -> Path | None:
+    if templates.built_in(sample_id):
+        return templates.picture(sample_id)
     path = _root() / f"{sample_id}.jpg"
     return path if ID.match(sample_id) and path.is_file() else None
 

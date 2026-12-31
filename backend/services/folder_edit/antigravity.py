@@ -62,15 +62,20 @@ def _answer(output: str) -> str:
     return str(result["response"])
 
 
-def ask(text: str, check: Callable[[], None] = lambda: None) -> str:
-    """One question, one answer. It runs in an empty folder, so there are no files for the agent to look at."""
+def ask(text: str, check: Callable[[], None] = lambda: None, pictures: list[bytes] | None = None) -> str:
+    """One question, one answer. It runs in an empty folder, or one with only the pictures the question is about."""
     tool = find()
     if not tool:
         raise EditError("antigravity_missing")
     # The transcript goes through stdin: a Windows command line holds only 32,000 characters.
+    names = [f"sheet-{n}.jpg" for n in range(1, len(pictures or []) + 1)]
+    if names:  # its input takes only text, but it may open files of the folder it works in
+        text = f"{text}\nCác ảnh nằm trong thư mục đang làm việc: {', '.join(names)}. Hãy mở và xem từng ảnh trước khi trả lời. Không tạo hay sửa tệp nào."
     message = json.dumps({"event": "user", "message": {"content": text}}) + "\n"
     command = [tool, "--input-format", "stream-json", "--output-format", "stream-json", "--print-timeout", f"{TIMEOUT}s"]
     with tempfile.TemporaryDirectory(prefix="script-", ignore_cleanup_errors=True) as folder:
+        for name, picture in zip(names, pictures or [], strict=True):
+            (Path(folder) / name).write_bytes(picture)
         try:
             process = subprocess.Popen(command, cwd=folder, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                                        text=True, encoding="utf-8", errors="replace", creationflags=_FLAGS)

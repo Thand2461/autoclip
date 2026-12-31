@@ -3,8 +3,10 @@ import { useNavigate, useParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { t } from '../i18n'
 import { Btn, Icon, ProgressLine, Row, Section, StatusDot } from '../ui'
-import OptionRows, { DEFAULT_OPTIONS } from '../features/folderEdit/OptionRows'
+import { isDrawable } from '../features/folderEdit/GraphicField'
+import OptionRows, { DEFAULT_OPTIONS, withTemplate } from '../features/folderEdit/OptionRows'
 import ScriptEditor from '../features/folderEdit/ScriptEditor'
+import TemplateRow from '../features/folderEdit/TemplateRow'
 import Timeline from '../features/folderEdit/Timeline'
 import WriterRow from '../features/folderEdit/WriterRow'
 import { useSceneHistory } from '../features/folderEdit/useSceneHistory'
@@ -119,14 +121,16 @@ const NewEdit: React.FC = () => {
         </div>
         <input className="ac-input fe-field" placeholder={t('folder_edit.drive')} aria-label={t('folder_edit.drive')} value={link}
           onChange={event => { setLink(event.target.value); if (event.target.value) setFiles([]) }} />
-        <textarea className="ac-input ac-textarea fe-field" style={{ minHeight: 72 }} maxLength={1000} placeholder={t('folder_edit.note')}
-          aria-label={t('folder_edit.note')} value={note} onChange={event => setNote(event.target.value)} />
       </div>
 
+      <TemplateRow preselect value={options.sample ?? null} onChange={sample => setOptions(current => withTemplate(current, sample))} />
+
       <div className="fe-field">
+        <textarea className="ac-input ac-textarea" style={{ minHeight: 72 }} maxLength={1000} placeholder={t('folder_edit.note')}
+          aria-label={t('folder_edit.note')} value={note} onChange={event => setNote(event.target.value)} />
         <WriterRow onChange={writer => setReady(value => value && { ...value, writer })} />
         <OptionRows value={options} onChange={setOptions} musicName={music?.name} onMusicFile={setMusic} />
-        {options.pictures && ready && (
+        {options.pictures && !(options.sample?.graphics && options.graphics !== false) && ready && (
           <Row label={t('folder_edit.picture_source')} hint={t('folder_edit.picture_source_hint')}>
             <div className="fe-music">
               <span>{ready.pictures === 'pexels' ? 'Pexels' : 'Openverse'}</span>
@@ -194,6 +198,7 @@ const EditResult: React.FC<{ id: string }> = ({ id }) => {
 
   if (!job) return <div className="ac-page" />
   const busy = isActive(job) || sending
+  const drawable = scenes.every(scene => !scene.graphic || isDrawable(scene.graphic))
   const act = async (action: () => Promise<EditJob>) => {
     setSending(true)
     try {
@@ -218,7 +223,7 @@ const EditResult: React.FC<{ id: string }> = ({ id }) => {
       {isActive(job) && (
         <div className="fe-progress">
           <p><span>{t(`folder_edit.stage.${job.stage || 'queued'}`)}</span><span>{job.progress}%</span></p>
-          <ProgressLine percent={job.progress} busy={job.stage === 'writing' || job.stage === 'queued'} />
+          <ProgressLine percent={job.progress} busy={job.stage === 'writing' || job.stage === 'researching' || job.stage === 'queued'} />
           <div className="fe-actions"><Btn size="sm" onClick={() => { void folderEditApi.cancel(job.id).catch(showError) }}>{t('folder_edit.stop')}</Btn></div>
         </div>
       )}
@@ -250,25 +255,34 @@ const EditResult: React.FC<{ id: string }> = ({ id }) => {
         <div>
           {job.script && scenes.length > 0 && (
             <Section title={t('folder_edit.script')} count={scenes.length} description={job.script.idea || t('folder_edit.script_hint')}>
-              {job.script.picture_problem && scenes.some(scene => scene.picture && !scene.picture.file) && (
+              {job.script.picture_problem && scenes.some(scene => (scene.picture && !scene.picture.file) || (scene.graphic && ['map', 'photo'].includes(scene.graphic.kind) && !scene.graphic.file)) && (
                 <p className="ac-note ac-note--warn">{errorText(job.script.picture_problem)}</p>
               )}
+              {job.script.facts_problem && <p className="ac-note ac-note--warn">{errorText(job.script.facts_problem)}</p>}
               <Timeline job={job} scenes={scenes} onChange={setScenes} video={video} disabled={busy} history={{ undo, redo }}
-                changed={scenes !== job.script.scenes} onRender={render}
-                shows={{ headline: options.headline, pictures: options.pictures, sounds: options.sounds, music: options.music === 'off' ? '' : options.music === 'own' ? musicName || t('folder_edit.music_own') : t(`folder_edit.music_${options.music}`) }}
+                changed={scenes !== job.script.scenes} onRender={() => { if (drawable) void render() }}
+                shows={{ headline: options.headline, graphics: options.graphics !== false, pictures: options.pictures, sounds: options.sounds, music: options.music === 'off' ? '' : options.music === 'own' ? musicName || t('folder_edit.music_own') : t(`folder_edit.music_${options.music}`) }}
                 onOpen={scene => document.getElementById(`fe-scene-${scene}`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })} />
               <ScriptEditor job={job} scenes={scenes} onChange={setScenes} disabled={busy} />
               <p className="ac-hint">{t('folder_edit.script_hint')} {t('folder_edit.written_by', { model: job.script.model })}</p>
               <OptionRows value={options} onChange={setOptions} showLength={false} musicName={musicName} onMusicFile={pickMusic} />
               <div className="fe-actions">
-                <Btn variant="cta" disabled={busy} onClick={render}>{t('folder_edit.render')}</Btn>
+                <Btn variant="cta" disabled={busy || !drawable} onClick={render}>{t('folder_edit.render')}</Btn>
               </div>
               <WriterRow disabled={busy} />
+              <TemplateRow disabled={busy} value={options.sample ?? null} onChange={sample => setOptions(current => withTemplate(current, sample))} />
               <textarea className="ac-input ac-textarea fe-field" style={{ minHeight: 72 }} maxLength={1000} placeholder={t('folder_edit.note')}
                 aria-label={t('folder_edit.note')} value={note} disabled={busy} onChange={event => setNote(event.target.value)} />
               <div className="fe-actions">
                 <Btn disabled={busy} onClick={() => act(() => folderEditApi.rewrite(job.id, { note: note.trim(), options }))}>{t('folder_edit.rewrite')}</Btn>
               </div>
+            </Section>
+          )}
+          {!!job.script?.facts?.length && (
+            <Section title={t('folder_edit.facts_found')} count={job.script.facts.length} description={t('folder_edit.facts_check')}>
+              <ul className="fe-facts">
+                {job.script.facts.map(fact => <li key={fact.id}>{fact.text} <a href={fact.url} target="_blank" rel="noreferrer">{fact.source}</a></li>)}
+              </ul>
             </Section>
           )}
           {job.clips.length > 0 && (

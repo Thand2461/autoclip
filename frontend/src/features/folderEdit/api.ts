@@ -20,7 +20,47 @@ export interface LearnedSample {
     accent_plate: boolean
     plate: string | null
   } | null
+  /** Ready-made templates come with the app and cannot be deleted. */
+  builtin?: boolean
+  summary?: string
+  outline?: string
+  rules?: string
+  layout?: 'center' | 'bar'
+  theme?: { accent: string; strong: string; dark: string; dark2: string } | null
+  graphics?: { share: number; kinds: GraphicKind[] } | null
+  transition?: string
+  headline?: boolean
+  facts?: boolean
+  videos?: number
+  /** Why no AI could look at the sample videos. */
+  problem?: string
 }
+export type GraphicKind = 'number' | 'title' | 'bars' | 'compare' | 'list' | 'steps' | 'people' | 'photo' | 'map'
+/** A full-screen graphic that replaces the speaker for a while. */
+export interface SceneGraphic {
+  kind: GraphicKind
+  start: number
+  end: number
+  over?: string
+  main?: string
+  under?: string
+  icon?: string
+  light?: boolean
+  items?: { label: string; value?: string; icon?: string; at?: number | null }[]
+  mark?: number
+  share?: number | null
+  total?: number | null
+  place?: string
+  query?: string
+  source?: string
+  source_url?: string
+  fact?: string
+  file?: string | null
+  credit?: string | null
+  link?: string | null
+  tried?: boolean
+}
+export interface Fact { id: string; at: string; text: string; source: string; url: string }
 export interface EditOptions {
   target_seconds: number
   style: 'bold' | 'clean' | 'box'
@@ -34,6 +74,8 @@ export interface EditOptions {
   sounds: boolean
   zoom: boolean
   sample?: LearnedSample | null
+  graphics?: boolean
+  facts?: boolean
 }
 export interface EditCaption {
   start: number
@@ -42,6 +84,8 @@ export interface EditCaption {
   full?: string | null
   words?: [number, number][] | null
   cuts?: { start: number; end: number; text: string }[] | null
+  /** Phrases shown in the highlight colour. */
+  marks?: string[] | null
 }
 export interface ScenePicture {
   start: number
@@ -67,6 +111,7 @@ export interface EditScene {
   headline: string
   captions: EditCaption[]
   picture?: ScenePicture | null
+  graphic?: SceneGraphic | null
   /** When the large text shows, in seconds of the clip. Without it: the whole scene. */
   headline_start?: number | null
   headline_end?: number | null
@@ -89,7 +134,7 @@ export interface EditJob extends EditSummary {
   note?: string
   clips: { id: string; name: string; duration: number; skipped: string | null; lines: SourceLine[] | null }[]
   timeline?: RenderedScene[]
-  script: { title: string; idea: string; model: string; picture_problem?: string; scenes: EditScene[] } | null
+  script: { title: string; idea: string; model: string; picture_problem?: string; facts?: Fact[]; facts_problem?: string; scenes: EditScene[] } | null
 }
 export interface Readiness { writer: string | null; listening: boolean; weak_model: string | null; pictures: 'pexels' | 'openverse' }
 
@@ -134,9 +179,10 @@ export const folderEditApi = {
     await axios.post(url(`/${id}/music`), form, headers())
   },
   samples: async () => (await axios.get<LearnedSample[]>(url('/samples'), headers())).data,
-  addSample: async (file: File) => {
+  addSample: async (files: File[], name: string) => {
     const form = new FormData()
-    form.append('file', file)
+    files.forEach(file => form.append('file', file))
+    form.append('name', name)
     return (await axios.post<LearnedSample>(url('/samples'), form, headers())).data
   },
   removeSample: async (id: string) => { await axios.delete(url(`/samples/${id}`), headers()) },
@@ -154,7 +200,7 @@ const ERRORS = [
   'drive_link_invalid', 'drive_unreachable', 'drive_not_public', 'drive_empty', 'no_usable_clip', 'listen_failed',
   'no_model', 'no_speech', 'too_long', 'model_failed', 'script_invalid', 'interrupted', 'choose_source',
   'picture_key_invalid', 'picture_limit', 'picture_unreachable', 'picture_unusable', 'picture_expired',
-  'music_unusable', 'sample_unusable', 'sample_empty',
+  'music_unusable', 'sample_unusable', 'sample_empty', 'sample_too_many', 'graphics_missing', 'map_unreachable', 'map_not_found', 'facts_none', 'facts_unreachable',
 ]
 export const errorText = (code: string) => t(`folder_edit.error.${ERRORS.includes(code) ? code : 'unexpected'}`)
 export const showError = (error: unknown) => { acToast.error(errorText(errorCode(error))) }
