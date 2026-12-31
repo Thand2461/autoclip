@@ -35,7 +35,10 @@ export interface LearnedSample {
   /** Why no AI could look at the sample videos. */
   problem?: string
 }
-export type GraphicKind = 'number' | 'title' | 'bars' | 'compare' | 'list' | 'steps' | 'people' | 'photo' | 'map'
+export type GraphicKind = 'number' | 'title' | 'bars' | 'compare' | 'list' | 'steps' | 'people' | 'photo' | GeoKind
+/** Kinds that the app looks up and draws on a satellite map. */
+export type GeoKind = 'map' | 'nearby' | 'route' | 'road'
+export const GEO: GraphicKind[] = ['map', 'nearby', 'route', 'road']
 /** A full-screen graphic that replaces the speaker for a while. */
 export interface SceneGraphic {
   kind: GraphicKind
@@ -46,11 +49,12 @@ export interface SceneGraphic {
   under?: string
   icon?: string
   light?: boolean
-  items?: { label: string; value?: string; icon?: string; at?: number | null }[]
+  items?: { label: string; value?: string; icon?: string; place?: string; at?: number | null }[]
   mark?: number
   share?: number | null
   total?: number | null
   place?: string
+  road?: string
   query?: string
   source?: string
   source_url?: string
@@ -86,6 +90,8 @@ export interface EditCaption {
   cuts?: { start: number; end: number; text: string }[] | null
   /** Phrases shown in the highlight colour. */
   marks?: string[] | null
+  /** The picture moves closer to the speaker during this line. */
+  punch?: boolean
 }
 export interface ScenePicture {
   start: number
@@ -132,6 +138,8 @@ export interface EditSummary {
 export interface EditJob extends EditSummary {
   options: EditOptions
   note?: string
+  /** What was changed on request since the first version. */
+  feedback?: string[]
   clips: { id: string; name: string; duration: number; skipped: string | null; lines: SourceLine[] | null }[]
   timeline?: RenderedScene[]
   script: { title: string; idea: string; model: string; picture_problem?: string; facts?: Fact[]; facts_problem?: string; scenes: EditScene[] } | null
@@ -161,7 +169,7 @@ export const folderEditApi = {
     })).data,
   render: async (id: string, body: { scenes?: EditScene[]; options?: EditOptions }) =>
     (await axios.post<EditJob>(url(`/${id}/render`), body, headers())).data,
-  rewrite: async (id: string, body: { note: string; options: EditOptions }) =>
+  rewrite: async (id: string, body: { note: string; options: EditOptions; revise?: boolean; scenes?: EditScene[] }) =>
     (await axios.post<EditJob>(url(`/${id}/rewrite`), body, headers())).data,
   cancel: async (id: string) => { await axios.post(url(`/${id}/cancel`), {}, headers()) },
   remove: async (id: string) => { await axios.delete(url(`/${id}`), headers()) },
@@ -185,6 +193,8 @@ export const folderEditApi = {
     form.append('name', name)
     return (await axios.post<LearnedSample>(url('/samples'), form, headers())).data
   },
+  /** A ready-made template is kept as it is; the change becomes a new one. `job` gives the picture. */
+  saveSample: async (sample: LearnedSample, job?: string) => (await axios.post<LearnedSample>(url('/samples/save'), { sample, job }, headers())).data,
   removeSample: async (id: string) => { await axios.delete(url(`/samples/${id}`), headers()) },
   sampleUrl: (id: string) => url(`/samples/${id}/picture`),
   soundUrl: (name: string) => url(`/sounds/${name}`),

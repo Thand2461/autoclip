@@ -38,7 +38,7 @@ Trả về JSON:
 "accent": "#RRGGBB màu nhấn của chữ và đồ họa", "strong": "#RRGGBB màu mạnh thứ hai", "dark": "#RRGGBB nền tối", "dark2": "#RRGGBB nền tối, vùng sáng hơn",
 "transition": "một trong {transitions}; leak là vệt sáng màu ấm quét qua",
 "facts": true nếu video đưa số liệu hoặc thông tin có nguồn}}
-Các loại đồ họa: number (số lớn), title (một ý kèm biểu tượng), bars (biểu đồ cột), compare (hai vế), list (danh sách), steps (các bước), people (hình người theo tỷ lệ), photo (ảnh có viền), map (bản đồ). Video chỉ có người nói hoặc cảnh quay thì "graphics" rỗng và "graphics_share" là 0.
+Các loại đồ họa: number (số lớn), title (một ý kèm biểu tượng), bars (biểu đồ cột), compare (hai vế), list (danh sách), steps (các bước), people (hình người theo tỷ lệ), photo (ảnh có viền), map (bản đồ tô ranh giới), nearby (vị trí và khoảng cách tới các tiện ích quanh đó), route (đường đi từ nơi này tới nơi khác), road (một tuyến đường chạy sáng trên bản đồ). Video chỉ có người nói hoặc cảnh quay thì "graphics" rỗng và "graphics_share" là 0.
 """
 
 

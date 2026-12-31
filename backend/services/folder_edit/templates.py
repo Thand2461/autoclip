@@ -7,8 +7,27 @@ from typing import Any
 from .graphics import ASSETS
 
 NUMBERS = "5011e1157a11"
+ESTATE = "ba7d05a11d01"
 
 BUILT_IN: list[dict[str, Any]] = [{
+    "id": ESTATE, "name": "Bất động sản", "builtin": True, "created_at": 0, "videos": 0, "shot": None, "captions": None,
+    "summary": "Người nói xen với bản đồ vệ tinh: tô ranh giới, vẽ tuyến đường, đo khoảng cách tới tiện ích. Thêm giá, số liệu, ảnh khu vực và zoom vào mặt ở câu chốt.",
+    "layout": "bar", "theme": {"accent": "#F5AE1C", "strong": "#B3163A", "dark": "#121416", "dark2": "#2C3036"},
+    "graphics": {"share": 0.6, "kinds": ["map", "nearby", "route", "road", "number", "bars", "compare", "photo", "list", "steps", "title"]},
+    "transition": "leak", "headline": False, "facts": True, "keep": True,
+    "outline": ("3 giây đầu: lợi ích, con số hoặc câu hỏi mạnh nhất. Ngay sau đó bay từ trên cao xuống khu vực để người xem biết đang nói về đâu. "
+                "Đi từ rộng tới hẹp: tỉnh hoặc thành phố, khu vực, tuyến đường kết nối, tiện ích xung quanh, rồi tới chính bất động sản hay dự án. "
+                "Tiếp theo là giá, diện tích, pháp lý, quy hoạch, mỗi ý một con số có nguồn. Nói cả rủi ro hoặc điều cần kiểm tra. Kết bằng một câu chốt và lời mời hành động."),
+    "rules": ("Nhắc tới tỉnh, thành, quận, khu vực lần đầu thì \"map\". Hai đến bốn khu vực được so với nhau thì một \"map\" có nhiều nơi trong \"items\".\n"
+              "Nói tới tiện ích, sân bay, trường, chợ, trung tâm, cảng gần đó thì \"nearby\", vị trí đang bán ở giữa, mỗi tiện ích hiện đúng lúc được nhắc. Video nói về một dự án mà không kể tiện ích thì vẫn nên có một \"nearby\" ở đoạn nói về đầu tư hoặc cho thuê.\n"
+              "Nói đi từ đâu tới đâu, mất bao lâu thì \"route\". Nói tới vành đai, cao tốc, quốc lộ, metro thì \"road\".\n"
+              "Giá, diện tích, phần trăm tăng thì \"number\"; giá nhiều khu hoặc nhiều năm thì \"bars\"; trước và sau, thuê và mua, hai khu thì \"compare\".\n"
+              "Pháp lý, điều kiện, rủi ro thì \"list\"; tiến độ dự án, thủ tục, mốc quy hoạch thì \"steps\". Công trình có thật được nhắc tên thì \"photo\".\n"
+              "Bản đồ chiếm khoảng một nửa số đồ họa. Không đặt hai bản đồ giống nhau liền nhau; khu vực đã giới thiệu thì lần sau chuyển sang tuyến đường, tiện ích hoặc con số.\n"
+              "Người nói hiện ở câu mở đầu, lời khuyên, cảnh báo và câu kết. Câu chốt có người nói thì \"punch\".\n"
+              "Tiêu đề hai tầng: dòng trên nhỏ nêu chủ đề, dòng dưới lớn là địa danh IN HOA hoặc con số. Bản đồ nền tối, đồ họa số liệu xen vài cái nền sáng.\n"
+              "Quy hoạch và dự án chưa xong phải ghi rõ \"dự kiến\" hoặc \"quy hoạch\" ở dòng nhỏ. Không hứa lợi nhuận thay người nói."),
+}, {
     "id": NUMBERS, "name": "Giải thích bằng số liệu", "builtin": True, "created_at": 0, "videos": 4, "shot": None, "captions": None,
     "summary": "Người nói kể liền mạch, hơn nửa thời lượng là đồ họa: số lớn, biểu đồ, bản đồ, ảnh. Vệt sáng cam khi chuyển cảnh, phụ đề có vạch vàng.",
     "layout": "bar", "theme": {"accent": "#F5AE1C", "strong": "#B3163A", "dark": "#121416", "dark2": "#2C3036"},

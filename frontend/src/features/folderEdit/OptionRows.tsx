@@ -43,7 +43,7 @@ interface Props {
 const OptionRows: React.FC<Props> = ({ value, onChange, showLength = true, musicName, onMusicFile }) => {
   const set = (change: Partial<EditOptions>) => onChange({ ...value, ...change })
   const directed = !!value.sample?.graphics
-  const switches = [...(directed ? ['graphics', ...(value.sample?.facts ? ['facts'] : [])] : []), 'sounds', 'headline', ...(directed && value.graphics !== false ? [] : ['pictures']), 'cut_stumbles', 'cut_silence', 'zoom'] as ('graphics' | 'facts' | 'sounds' | 'headline' | 'pictures' | 'cut_stumbles' | 'cut_silence' | 'zoom')[]
+  const switches = [...(directed ? ['graphics', ...(value.sample?.facts ? ['facts'] : [])] : []), 'sounds', 'headline', 'pictures', 'cut_stumbles', 'cut_silence', 'zoom'] as ('graphics' | 'facts' | 'sounds' | 'headline' | 'pictures' | 'cut_stumbles' | 'cut_silence' | 'zoom')[]
   return (
     <div className="ac-rows">
       {showLength && (

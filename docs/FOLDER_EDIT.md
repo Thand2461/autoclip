@@ -36,13 +36,32 @@ Trình phát luôn chiếu bản đã dựng. Thay đổi trên timeline chỉ c
 
 **Template** (`templates.py`, `study.py`, `learn.py`): một template mô tả phong cách dựng, gồm tỷ lệ và loại đồ họa, màu, kiểu phụ đề, chuyển cảnh, mạch kể và các quy tắc. Chọn template rồi đưa clip vào là đủ.
 
+- Có sẵn "Bất động sản" (chọn sẵn): người nói xen với bản đồ vệ tinh, đi từ khu vực rộng tới chính bất động sản, rồi tới giá, dòng tiền, pháp lý.
 - Có sẵn "Giải thích bằng số liệu": người nói xen với đồ họa toàn màn hình, phụ đề lệch trái có vạch, vệt sáng khi chuyển cảnh.
 - Học template mới từ 1 đến 6 video có cùng cách edit. App đo nhịp cắt, phụ đề và chuyển cảnh trên máy, rồi gửi ảnh chụp từ các video (không gửi video) cho AI đang chọn để tả điểm chung. AI cần xem được hình; nếu không, template chỉ có phần đo được và trang sẽ báo rõ. App không giữ lại video mẫu.
+- **Mỗi template là một skill edit riêng**: bấm "Sửa template" để đổi mạch kể, quy tắc, loại đồ họa, tỷ lệ, chuyển cảnh và màu. Template có sẵn được giữ nguyên, phần sửa thành template mới. Ở trang kết quả, "Lưu cách dựng này thành template" gộp luôn các góp ý đã sửa vào quy tắc.
 - Template học được áp dụng những gì app vẽ được. App không chép đúng phông chữ, hình 3D, hình vẽ riêng hay nhạc của mẫu.
 
 **Số liệu phải có gốc**: con số trên đồ họa phải nằm trong lời nói của cảnh đó hoặc trong thông tin có nguồn, nếu không đồ họa bị bỏ. Claude và ChatGPT tự tìm trên web. Điều khoản của Google không cho chép kết quả tìm kiếm của Gemini vào video, nên Gemini, Antigravity và AI nào không tìm web được thì chọn từ các trang Wikipedia do app tải về. Không tìm được thì video vẫn dựng, chỉ dùng lời đã nói. Người dùng nên mở nguồn kiểm tra trước khi đăng.
 
-**Bản đồ và ảnh thật**: địa điểm lấy từ Nominatim (© OpenStreetMap), ảnh vệ tinh từ EOX Sentinel-2 cloudless, ảnh người và công trình từ Wikimedia Commons; phần ghi công hiện trên hình khi giấy phép yêu cầu. Không tìm được thì đồ họa đó thành tiêu đề chữ.
+**Sửa một lượt**: xem hết bản đầu, ghi mọi góp ý vào một ô. AI nhận bản dựng hiện tại cùng góp ý và chỉ đổi điều được nhắc tới; cảnh, câu chữ và phần chỉnh tay còn lại giữ nguyên, nên chỉ cảnh bị đổi mới phải dựng lại.
+
+**Năm nguyên tắc dựng** áp dụng cho mọi template: cắt khoảng lặng; tiến gần vào mặt ở câu quan trọng (`punch`); hình minh họa khi tả hành động; chữ và đồ họa nằm ngoài vùng nút của TikTok, Reels, Shorts; mỗi lần hiện tối đa 6 từ và chỉ tô màu một cụm.
+
+**Clip quay ngang** được cắt thành khung dọc theo khuôn mặt người nói (`faces.py`, dùng bộ nhận diện chạy trên máy). Không thấy mặt thì lấy giữa khung.
+
+**Bản đồ tự tìm và tự vẽ** (`maps.py`), bốn kiểu:
+
+| Kiểu | Vẽ gì |
+|---|---|
+| `map` | Bay từ trên cao xuống, tô ranh giới một đến năm nơi |
+| `nearby` | Vị trí ở giữa, vòng khoảng cách, tối đa 6 tiện ích kèm km và phút lái xe |
+| `route` | Đường lái xe thật từ nơi này tới nơi khác, kèm km và phút |
+| `road` | Một tuyến đường, cao tốc hoặc metro chạy sáng lên; tuyến chưa mở vẽ nét đứt |
+
+Khoảng cách luôn do app tính, không lấy của AI. Không hỏi được đường đi thì app ghi khoảng cách đường chim bay với dấu ≈. Tên cũ như "Thành phố Thủ Đức" mà bản đồ chỉ còn phường cùng tên thì chỉ cắm ghim, không tô ranh giới của phường. Địa điểm không có tên trên bản đồ có thể nhập bằng tọa độ "vĩ độ, kinh độ".
+
+**Bản đồ và ảnh thật**: địa điểm lấy từ Nominatim, tuyến đường từ Overpass, đường lái xe từ OSRM của FOSSGIS (đều là © OpenStreetMap), ảnh vệ tinh từ EOX Sentinel-2 cloudless 2016 (CC BY 4.0, kể cả ảnh bìa template "Bất động sản"), ảnh người và công trình từ Wikimedia Commons; phần ghi công hiện trên hình khi giấy phép yêu cầu. Không tìm được thì đồ họa đó thành tiêu đề chữ.
 Lần đầu dùng đồ họa, app tải Chromium về máy.
 
 Cảnh đã dựng nằm trong `cache/`; khi dựng lại, app chỉ dựng những cảnh có thay đổi rồi ghép, không nén hình thêm lần nữa.
@@ -53,6 +72,7 @@ Bộ dựng dùng một luồng việc duy nhất: các video xếp hàng, mỗi
 
 - Link Drive phải để công khai; thư mục con không được đọc; tối đa 60 tệp.
 - Chế độ "Giữ hết lời" giữ mọi câu theo đúng thứ tự nói; AI chỉ được bỏ câu hỏng hoặc lặp.
+- Ảnh vệ tinh rõ khoảng 10 m mỗi điểm ảnh, đủ cho khu vực và dự án, không đủ để thấy từng lô đất. Phút lái xe là ước tính khi đường thông thoáng.
 - Kho hình không có ảnh sản phẩm của riêng bạn. App được dặn không tìm hình cho sản phẩm; hãy dùng nút tải tệp lên.
 - Model chọn hình dựa trên tên và mô tả, không nhìn vào hình.
 - Whisper thường tự bỏ qua tiếng "ờ" khi chép lời, nên những tiếng đó có thể vẫn còn trong video.

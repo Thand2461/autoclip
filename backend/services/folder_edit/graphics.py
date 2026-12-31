@@ -22,7 +22,8 @@ from .errors import EditError
 
 W, H, FPS = 1080, 1920, 30
 ASSETS = Path(__file__).resolve().parents[2] / "assets" / "graphics"
-KINDS = ("number", "title", "bars", "compare", "list", "people", "photo", "steps", "map")
+KINDS = ("number", "title", "bars", "compare", "list", "people", "photo", "steps", "map", "nearby", "route", "road")
+GEO = {"map": (0, 5), "nearby": (1, 6), "route": (1, 4), "road": (0, 4)}  # drawn on a satellite map, with this many more places
 LISTED = {"bars": (2, 6), "compare": (2, 2), "list": (2, 6), "steps": (2, 5)}  # how many items each of these needs
 THEME = {"accent": "#F5AE1C", "strong": "#B3163A", "dark": "#121416", "dark2": "#2C3036"}
 NUMBER = re.compile(r"\d+(?:[.,]\d+)*")
@@ -60,11 +61,11 @@ def clean(raw: Any) -> dict[str, Any] | None:
     if not isinstance(raw, dict) or raw.get("kind") not in KINDS:
         return None
     kind = raw["kind"]
-    made: dict[str, Any] = {"kind": kind, **{key: _text(raw.get(key), limit) for key, limit in (("over", 70), ("main", 80), ("under", 80), ("place", 80), ("query", 80))},
+    made: dict[str, Any] = {"kind": kind, **{key: _text(raw.get(key), limit) for key, limit in (("over", 70), ("main", 80), ("under", 80), ("place", 80), ("query", 80), ("road", 80), ("minute", 12))},
                             "icon": raw.get("icon") if raw.get("icon") in icons() else "", "light": raw.get("light") is True, "items": [], "mark": -1}
     for item in raw.get("items") if isinstance(raw.get("items"), list) else []:
         if isinstance(item, dict) and _text(item.get("label"), 60):
-            made["items"].append({"label": _text(item["label"], 60), "value": _text(item.get("value"), 24), "icon": item.get("icon") if item.get("icon") in icons() else "", "at": item.get("at")})
+            made["items"].append({"label": _text(item["label"], 60), "value": _text(item.get("value"), 24), "icon": item.get("icon") if item.get("icon") in icons() else "", "at": item.get("at"), "place": _text(item.get("place"), 80)})
     if kind in LISTED:
         least, most = LISTED[kind]
         made["items"] = made["items"][:most]
@@ -72,6 +73,11 @@ def clean(raw: Any) -> dict[str, Any] | None:
             return None
         mark = raw.get("mark")
         made["mark"] = mark if isinstance(mark, int) and not isinstance(mark, bool) and 0 <= mark < len(made["items"]) else -1
+    elif kind in GEO:  # what the map finds out is not for the model to say
+        least, most = GEO[kind]
+        made["items"] = [{**item, "value": ""} if not raw.get("file") else item for item in made["items"][:most]]
+        if len(made["items"]) < least or not made["road" if kind == "road" else "place"]:
+            return None
     else:
         made["items"] = made["items"][:1] if kind == "photo" else []
     if kind == "people":
@@ -81,7 +87,7 @@ def clean(raw: Any) -> dict[str, Any] | None:
             return None
         if not 0 < made["share"] <= 1:
             return None
-    if kind == "map" and not made["place"] or kind == "photo" and not made["query"]:
+    if kind == "photo" and not made["query"]:
         return None
     if kind == "number" and amount(made["main"]) is None:
         made["kind"] = "title"
@@ -93,17 +99,17 @@ def clean(raw: Any) -> dict[str, Any] | None:
 def drawn(graphic: dict[str, Any], pictures: Path) -> dict[str, Any] | None:
     """The kind that can really be drawn: a map or a photo that was not found becomes a plain title."""
     file = pictures / graphic["file"] if graphic.get("file") else None
-    if graphic["kind"] in ("map", "photo") and not (file and file.is_file()):
+    if graphic["kind"] in ("photo", *GEO) and not (file and file.is_file()):
         item = (graphic.get("items") or [{}])[0]
-        main = graphic.get("main") or graphic.get("place") or item.get("label")
-        return {**graphic, "kind": "title", "main": main, "icon": graphic.get("icon") or ("map-pin" if graphic["kind"] == "map" else "star"), "file": None} if main else None
+        main = graphic.get("main") or graphic.get("road") or graphic.get("place") or item.get("label")
+        return {**graphic, "kind": "title", "main": main, "icon": graphic.get("icon") or ("map-pin" if graphic["kind"] in GEO else "star"), "file": None} if main else None
     return graphic
 
 
 def _scene(graphic: dict[str, Any], length: float, theme: dict[str, str], pictures: Path) -> dict[str, Any]:
-    used = {graphic.get("icon"), "lightbulb", "star", "question", "check-circle", "arrow-down", *(item.get("icon") for item in graphic.get("items") or [])}
-    scene = {**{key: graphic.get(key) or "" for key in ("kind", "over", "main", "under", "icon", "source", "place")}, "items": graphic.get("items") or [],
-             "mark": graphic.get("mark", -1), "share": graphic.get("share") or 0, "total": graphic.get("total") or 10, "light": bool(graphic.get("light")) and graphic["kind"] not in ("map", "photo"),
+    used = {graphic.get("icon"), "lightbulb", "star", "question", "map-pin", "house", "check-circle", "arrow-down", *(item.get("icon") for item in graphic.get("items") or [])}
+    scene = {**{key: graphic.get(key) or "" for key in ("kind", "over", "main", "under", "icon", "source", "place", "road")}, "items": graphic.get("items") or [],
+             "mark": graphic.get("mark", -1), "share": graphic.get("share") or 0, "total": graphic.get("total") or 10, "light": bool(graphic.get("light")) and graphic["kind"] not in ("photo", *GEO),
              "length": length, "theme": {**THEME, **theme}, "icons": {name: svg for name, svg in icons().items() if name in used}}
     if graphic["kind"] == "photo":
         from PIL import Image
@@ -111,10 +117,10 @@ def _scene(graphic: dict[str, Any], length: float, theme: dict[str, str], pictur
         with Image.open(photo) as image:
             scene["ratio"] = image.width / image.height
         scene["image"], scene["backdrop"] = photo.resolve().as_uri(), photo.with_name(f"{photo.stem}.back.jpg").resolve().as_uri()
-    if graphic["kind"] == "map":
+    if graphic["kind"] in GEO:
         found = json.loads((pictures / graphic["file"]).read_text(encoding="utf-8"))
         scene["map"] = {**found, "layers": [{**layer, "src": (pictures / layer["src"]).resolve().as_uri()} for layer in found["layers"]]}
-        scene["main"] = "" if scene["main"].casefold() == scene["place"].casefold() else scene["main"]
+        scene["main"] = "" if scene["main"].casefold() in (scene["place"].casefold(), scene["road"].casefold()) else scene["main"]
     return scene
 
 

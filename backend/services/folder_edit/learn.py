@@ -308,6 +308,22 @@ def add(videos: list[Path], name: str) -> dict[str, Any]:
     return sample
 
 
+def save(sample: dict[str, Any], poster: Path | None = None) -> dict[str, Any]:
+    """Keep a template that was changed by hand. One that is not among the learned ones becomes a new template."""
+    path = _root() / f"{sample['id']}.json"
+    old = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {"created_at": time.time()}
+    image = poster or picture(sample["id"])
+    if not path.is_file():
+        sample = {**sample, "id": uuid.uuid4().hex[:12]}
+    sample = {**old, **sample, "builtin": False, "name": sample["name"].strip()}
+    target = _root() / f"{sample['id']}.jpg"
+    if image and image.is_file() and image != target:
+        with Image.open(image) as still:
+            still.convert("RGB").resize((240, round(240 * still.height / still.width))).save(target, quality=88)
+    (_root() / f"{sample['id']}.json").write_text(json.dumps(sample, ensure_ascii=False), encoding="utf-8")
+    return sample
+
+
 def samples() -> list[dict[str, Any]]:
     found = []
     for path in _root().glob("*.json"):

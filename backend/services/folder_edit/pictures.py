@@ -22,6 +22,7 @@ from backend.core.path_utils import get_data_directory
 
 from . import media, writers
 from .errors import Cancelled, EditError
+from .graphics import GEO
 
 W, H = 1080, 1920
 MAX_BYTES = 80 << 20
@@ -243,7 +244,7 @@ def _open(item: dict[str, Any] | None) -> bool:
 def wanted(scene: dict[str, Any]) -> list[dict[str, Any]]:
     """What still has to be found for this scene."""
     graphic = scene.get("graphic")
-    return [item for item in (scene.get("picture"), graphic if graphic and graphic["kind"] in ("photo", "map") else None) if _open(item)]
+    return [item for item in (scene.get("picture"), graphic if graphic and graphic["kind"] in ("photo", *GEO) else None) if _open(item)]
 
 
 def _shown_credit(graphic: dict[str, Any], picked: dict[str, Any]) -> None:
@@ -263,8 +264,8 @@ def illustrate(scenes: list[dict[str, Any]], folder: Path, report: Callable[[flo
     for i, (scene, item) in enumerate(todo):
         check()
         try:
-            if item.get("kind") == "map":
-                item.update(maps.prepare(item["place"], folder, check))
+            if item.get("kind") in GEO:
+                item.update(maps.prepare(item, folder, check))
                 continue
             card = item.get("kind") == "photo"
             found = search(item["query"], real=True) if card else search(item["query"])

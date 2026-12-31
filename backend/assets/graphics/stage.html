@@ -11,7 +11,7 @@
   #world { transform-origin: 540px 1080px; overflow: visible }
   .dark { --ink: #fff; --soft: #c9ccd1; --card: #2b2f35; --line: #ffffff2e; --mute: #565b63 }
   .light { --ink: #17191c; --soft: #3c4046; --card: #fff; --line: #0000002b; --mute: #9b9ea4 }
-  #head { position: absolute; left: 70px; right: 70px; top: 210px; text-align: center; color: var(--ink) }
+  #head { position: absolute; left: 120px; right: 120px; top: 215px; text-align: center; color: var(--ink) }
   #over { font-size: 52px; margin-bottom: 14px; text-wrap: balance }
   .light #main { line-height: 1.3 }
   .light #over { margin-bottom: 20px }
@@ -20,13 +20,13 @@
   .light #main:not(:empty) span.plate { background: var(--accent); color: #17191c; padding: 4px 30px 10px; border-radius: 14px; box-decoration-break: clone; -webkit-box-decoration-break: clone }
   .w { display: inline-block; white-space: nowrap }
   .c { display: inline-block; white-space: pre }
-  #body { position: absolute; left: 0; right: 0; top: 640px; height: 960px }
+  #body { position: absolute; left: 0; right: 0; top: 640px; height: 960px; transform-origin: 50% 0 }  /* the app buttons cover the outer 120 pixels */
   .abs { position: absolute }
   .disc { position: absolute; border-radius: 50%; background: var(--accent) }
   .ring { position: absolute; border-radius: 50%; border: 3px solid var(--ink); opacity: .55 }
   .icon svg { width: 100%; height: 100%; display: block; fill: currentColor }
   .duo svg [opacity] { opacity: 1; fill: var(--fill) }
-  #source { position: absolute; left: 90px; right: 90px; bottom: 270px; text-align: center; font: 600 30px/1.3 Inter; color: var(--soft) }
+  #source { position: absolute; left: 130px; right: 130px; bottom: 385px; text-align: center; font: 600 30px/1.3 Inter; color: var(--soft) }
   .row { position: absolute; left: 90px; width: 900px; display: flex; align-items: center; gap: 30px; background: var(--card); color: var(--ink); border-radius: 26px; padding: 0 36px; box-shadow: 0 14px 34px #0000003d }
   .row.on { background: var(--accent); color: #17191c }
   .badge { flex: none; width: 74px; height: 74px; border-radius: 50%; display: grid; place-items: center; background: var(--accent); color: #17191c; font-weight: 900; font-size: 40px }
@@ -44,6 +44,13 @@
   .tag { display: inline-block; background: var(--accent); color: var(--strong); font-weight: 900; padding: 14px 34px 18px; box-shadow: 0 8px 20px #0006 }
   .photo { position: absolute; border: 14px solid #fff; box-shadow: 0 30px 70px #000a; overflow: hidden; background: #222 }
   .photo img { width: 100%; height: 100%; object-fit: cover; display: block }
+  .pin { position: absolute; left: 0; top: 0; border-radius: 50%; display: grid; place-items: center; border: 5px solid #17191c; box-shadow: 0 10px 24px #000a }
+  .head { position: absolute; left: 0; top: 0; width: 42px; height: 42px; border-radius: 50%; background: #fff; border: 9px solid var(--accent); box-shadow: 0 0 40px 14px var(--accent) }
+  .chip { position: absolute; background: #14171aeb; color: #fff; font-size: 34px; line-height: 1.15; padding: 12px 22px 14px; border-radius: 16px; box-shadow: 0 10px 24px #0009; width: max-content }
+  .chip .cv { color: var(--accent); font-weight: 900; font-size: 38px; margin-top: 4px; white-space: nowrap }
+  .km { position: absolute; left: 0; top: 0; font: 800 26px/1 Inter; color: #fff; background: #0009; padding: 6px 12px; border-radius: 20px; white-space: nowrap }
+  .badge2 { position: absolute; left: 540px; bottom: 445px; display: flex; gap: 44px; background: #14171af2; border-radius: 24px; padding: 18px 40px 22px; font-weight: 900; font-size: 68px; color: var(--accent); white-space: nowrap; box-shadow: 0 18px 44px #000a }
+  .badge2 :last-child { color: #fff }
   .label { position: absolute; transform: translate(-50%, -50%); background: var(--accent); color: #17191c; font-weight: 900; font-size: 50px; padding: 10px 28px 14px; border-radius: 12px; white-space: nowrap; box-shadow: 0 10px 26px #0009 }
 </style>
 <body>
@@ -115,6 +122,132 @@ const arrive = (e, at, dx = 0, dy = 60, base = '', grow = 1) => acts.push(t => {
 /** When item ``i`` appears: at its spoken moment, or evenly over the first part of the scene. */
 const when = i => { const n = S.items.length, at = S.items[i].at; return at != null ? Math.max(0.3, Math.min(at, S.length - 0.8, i ? 1e9 : 1.2)) : 0.55 + i * Math.min(0.9, Math.max(0.12, (S.length * 0.6 - 0.5) / Math.max(1, n))) }
 const amount = v => { const m = String(v || '').match(/\d[\d.,]*/); if (!m) return 0; let s = m[0].replace(/[.,]$/, ''); s = /^\d{1,3}([.,]\d{3})+$/.test(s) ? s.replace(/[.,]/g, '') : s.replace(/[.,](?=.*[.,])/g, '').replace(',', '.'); return Number(s) }
+
+const DEEP = 2400, FAR = 0.25
+/** Everything on a map: areas, roads and pins lie on a tilted satellite picture that the camera flies to. */
+function geo() {
+  const M = S.map, world = $('world'), scene = $('scene'), tilt = S.kind === 'map' ? 32 : 26, [cx, cy] = [540, 1060]
+  const end = Math.max(1.5, S.length)
+  const view = t => { const p = out(t / 1.6); return { s: FAR * (1 / FAR) ** p * (1 + 0.035 * t / end), a: tilt * out((t - 0.5) / 1.6) * Math.PI / 180, z: (4 * (1 - p) - 2.2 * t / end) * Math.PI / 180 } }
+  /** Where a spot of the map is on the screen, so that words stand upright. */
+  const seen = (x, y, v, up = 0) => {
+    const [dx, dy] = [(x - cx) * v.s, (y - cy) * v.s], rx = dx * Math.cos(v.z) - dy * Math.sin(v.z), ry = dx * Math.sin(v.z) + dy * Math.cos(v.z)
+    const z = ry * Math.sin(v.a) + up * Math.cos(v.a), f = DEEP / (DEEP - z)
+    return [cx + rx * f, cy + (ry * Math.cos(v.a) - up * Math.sin(v.a)) * f]
+  }
+  world.style.transformOrigin = `${cx}px ${cy}px`; world.style.transformStyle = 'preserve-3d'
+  for (const { src, reach } of M.layers) { const img = document.createElement('img'); img.src = src; Object.assign(img.style, { position: 'absolute', left: px(cx * (1 - reach)), top: px(cy * (1 - reach)), width: px(1080 * reach), height: px(1920 * reach) }); world.append(img)
+    const next = M.layers[M.layers.indexOf(M.layers.find(layer => layer.src === src)) + 1]  // hidden once the next one fills the screen, which saves half of the drawing time
+    if (next) acts.push(t => { img.style.visibility = view(t).s * next.reach >= 1.32 ? 'hidden' : '' }) }
+  acts.push(t => { const v = view(t); world.style.transform = `perspective(${DEEP}px) rotateX(${v.a}rad) rotateZ(${v.z}rad) scale(${v.s})` })
+  const veil = el('abs', world, { inset: '-150% -150%', background: '#000' }); acts.push(t => { veil.style.opacity = 0.22 * out((t - 0.9) / 0.6) })
+  const sheet = (html, up = 0) => { const e = el('abs', world, { inset: 0, transform: `translateZ(${up}px)` }, `<svg style="position:absolute;inset:0;overflow:visible" width="1080" height="1920" fill="none" stroke-linejoin="round" stroke-linecap="round">${html}</svg>`); return e }
+  $('shade').style.background = 'linear-gradient(#000e, #000a 20%, #0000 36%, #0000 76%, #000b)'
+
+  // Names are placed one by one where they cover nothing else, in the place the camera stops at.
+  const last = view(end), taken = [[0, 0, 1080, $('head').offsetTop + $('head').offsetHeight + 10]]
+  const stand = (e, x, y, at, { up = 0, gap = 0, sides = ['c'], order = 0 } = {}) => {
+    const [w, h] = [e.offsetWidth, e.offsetHeight], [ex, ey] = seen(x, y, last, up)
+    const spots = { c: [-w / 2, -h / 2], t: [-w / 2, -h - gap], b: [-w / 2, gap], r: [gap, -h / 2], l: [-w - gap, -h / 2], tr: [gap * 0.6, -h - gap * 0.6], tl: [-w - gap * 0.6, -h - gap * 0.6], br: [gap * 0.6, gap * 0.6], bl: [-w - gap * 0.6, gap * 0.6] }
+    let best
+    for (const side of sides) for (const push of side === 'c' ? [0] : [0, 46, 92]) {
+      let [dx, dy] = spots[side]
+      dx += Math.sign(Math.round(dx + w / 2)) * push; dy += Math.sign(Math.round(dy + h / 2)) * push
+      dx = Math.min(Math.max(dx, 64 - ex), 962 - w - ex); dy = Math.min(Math.max(dy, 300 - ey), 1500 - h - ey)
+      const box = [ex + dx, ey + dy, ex + dx + w, ey + dy + h]
+      const cost = taken.reduce((sum, o) => sum + Math.max(0, Math.min(box[2], o[2]) - Math.max(box[0], o[0]) + 8) * Math.max(0, Math.min(box[3], o[3]) - Math.max(box[1], o[1]) + 8), 0) + push * 12 + (side === 'c' ? 0 : 1) * sides.indexOf(side) * 60
+      if (!best || cost < best.cost) best = { cost, dx, dy, box }
+    }
+    taken.push(best.box)
+    e.style.left = e.style.top = '0px'
+    acts.push(t => {
+      const [sx, sy] = seen(x, y, view(t), up), p = spring((t - at) / 0.7)
+      e.style.opacity = out((t - at) / 0.2); e.style.transform = `translate(${sx + best.dx}px,${sy + best.dy}px) scale(${0.6 + 0.4 * p})`
+    })
+  }
+  const name = i => i < 0 ? (M.areas || M.points)[0].label : S.items[i].label
+  const moment = i => i < 0 ? 1.5 : Math.max(1.7 + i * 0.25, when(i))
+  const plate = value => { const e = text(el('label', scene, { transform: 'none' }), value); fit(e, 700, 90, 50, 30); return e }
+  const pin = (x, y, at, big) => {
+    const size = big ? 74 : 62, e = el('pin', scene, { width: px(size), height: px(size), background: big ? 'var(--accent)' : '#fff' })
+    acts.push(t => { const [sx, sy] = seen(x, y, view(t)), p = spring((t - at) / 0.6); e.style.opacity = out((t - at) / 0.15); e.style.transform = `translate(${sx - size / 2}px,${sy - size / 2 - (1 - p) * 120}px) scale(${0.4 + 0.6 * p})` })
+    const [ex, ey] = seen(x, y, last); taken.push([ex - size / 2, ey - size / 2, ex + size / 2, ey + size / 2])
+    return e
+  }
+  const chip = (point, at) => {
+    const e = el('chip', scene, {}), words = text(el('', e), point.label || ''); words.style.maxWidth = '400px'
+    if (point.value) { const v = text(el('cv', e), point.value); count(v, point.value, at + 0.15, 0.7) }
+    return e
+  }
+
+  const later = []
+  for (const area of M.areas || []) {
+    const at = moment(area.item), main = area.item < 0, fill = main ? 'var(--strong)' : ['var(--accent)', '#1C9C86', '#6D3FB0', '#2F6FDE'][area.item % 4]
+    let small = 0
+    if (area.path) {
+      const quiet = S.kind === 'nearby'
+      const shadow = sheet(`<path d="${area.path}" fill="#000a" transform="translate(4 12)"/>`)
+      // A stack of sheets makes the area rise from the ground.
+      const sides = quiet ? [] : [8, 19].map(up => sheet(`<path d="${area.path}" fill="${fill}" fill-rule="evenodd"/><path d="${area.path}" fill="#0008" fill-rule="evenodd"/>`, up))
+      const top = sheet(`<path d="${area.path}" fill="${fill}" fill-rule="evenodd"/>`, quiet ? 0 : 30), edge = sheet(`<path d="${area.path}" stroke="${main ? '#fff' : '#fffc'}" stroke-width="${main ? 5 : 4}" pathLength="1" stroke-dasharray="1"/>`, quiet ? 0 : 30)
+      const size = edge.querySelector('path').getBBox()
+      small = Math.max(size.width, size.height) < 260 ? size.height / 2 + 24 : 0
+      acts.push(t => {
+        const p = out((t - at) / 0.5)
+        edge.querySelector('path').style.strokeDashoffset = 1 - out((t - at + 0.5) / 1)
+        top.style.opacity = (quiet ? 0.45 : 0.86) * p; shadow.style.opacity = p
+        for (const side of sides) side.style.opacity = p
+      })
+    }
+    if (S.kind === 'nearby') {
+      for (const ring of M.rings || []) {
+        const r = sheet(`<circle cx="${area.x}" cy="${area.y}" r="${ring.radius}" stroke="#fff" stroke-opacity=".55" stroke-width="3" stroke-dasharray="10 12"/>`), tag = text(el('km', scene), ring.label), begin = 1 + ring.radius / 900
+        acts.push(t => { const v = view(t), p = out((t - begin) / 0.6), [x, y] = seen(area.x, area.y + ring.radius, v); r.style.opacity = p; tag.style.opacity = p; tag.style.transform = `translate(${x}px,${y}px) translate(-50%,-50%)` })
+      }
+      const wave = sheet(`<circle cx="${area.x}" cy="${area.y}" r="10" stroke="var(--accent)"/>`).querySelector('circle')
+      acts.push(t => { const p = ((t - 1.3) / 2.2) % 1; wave.setAttribute('r', t > 1.3 ? 20 + 420 * p : 0); wave.setAttribute('stroke-width', 16 * (1 - p)); wave.style.opacity = t > 1.3 ? 0.9 * (1 - p) : 0 })
+      icon(pin(area.x, area.y, 1.2, true), S.icon || 'house', 46, { color: '#17191c' }, '#fff')
+      later.push(() => area.label && stand(plate(area.label), area.x, area.y, 1.4, { gap: 48, sides: ['b', 't', 'br', 'bl', 'r', 'l'] }))
+    } else later.push(() => { if (name(area.item)) stand(main ? plate(name(area.item)) : chip({ label: name(area.item) }), area.x, area.y, at + 0.3, { up: area.path ? 30 : 0, gap: small || 50, sides: area.path && !small ? ['c', 't', 'b'] : ['t', 'b', 'l', 'r'] }) })
+    if (!area.path && S.kind === 'map') icon(pin(area.x, area.y, at, main), 'map-pin', main ? 46 : 38, { color: '#17191c' }, '#fff')
+  }
+
+  const start = 1.4, stop = Math.min(end - 0.6, start + Math.max(1.4, Math.min(3.2, end * 0.4)))
+  if (M.line) {
+    const strokes = [['var(--accent)', 34, 0.28], ['#17191c', 18, 0.9], ['var(--accent)', 12, 1]].map(([colour, width, opacity]) => sheet(`<path d="${M.line}" stroke="${colour}" stroke-width="${width}" stroke-opacity="${opacity}" pathLength="1" stroke-dasharray="1 1"/>`).querySelector('path'))
+    const whole = strokes[2].getTotalLength(), head = el('head', scene)
+    acts.push(t => {
+      const p = clamp((t - start) / (stop - start)), q = p * p * (3 - 2 * p)
+      for (const stroke of strokes) { stroke.style.strokeDashoffset = 1 - q; stroke.style.opacity = p ? 1 : 0 }
+      const at = strokes[2].getPointAtLength(whole * q), [x, y] = seen(at.x, at.y, view(t))
+      head.style.transform = `translate(${x - 21}px,${y - 21}px)`; head.style.opacity = p > 0 && p < 1 ? 1 : 0
+    })
+  }
+  if (M.road) {
+    // A road is many pieces in no order, so a curtain uncovers them from one end to the other.
+    const dash = M.planned ? ' stroke-dasharray="22 20"' : ''
+    const strokes = [['var(--accent)', 38, 0.25], ['#17191c', 20, 0.9], ['var(--accent)', 11, 1]].map(([colour, width, opacity], i) => sheet(`<path d="${M.road}" stroke="${colour}" stroke-width="${width}" stroke-opacity="${opacity}"${i === 2 ? dash : ''}/>`))
+    acts.push(t => { const p = clamp((t - start) / (stop - start)), hide = `${100 * (1 - p)}%`; for (const stroke of strokes) { stroke.style.clipPath = M.sweep === 'x' ? `inset(-20% ${hide} -20% 0)` : `inset(${hide} -20% 0 -20%)`; stroke.style.opacity = p ? 1 : 0 } })
+    later.push(() => stand(plate(S.road), M.name.x, M.name.y, start + (stop - start) * 0.55, { gap: 46, sides: ['r', 'l', 't', 'b', 'tr', 'bl'] }))
+  }
+
+  for (const point of M.points || []) {
+    const at = M.line ? start + (stop - start) * point.share - (point.share ? 0.1 : 0.2) : moment(point.item), main = S.kind === 'route' && (point.share === 0 || point.share === 1)
+    if (S.kind === 'nearby') {
+      const middle = M.areas[0], link = sheet(`<path d="M${middle.x} ${middle.y}L${point.x} ${point.y}" stroke="var(--accent)" stroke-width="7" pathLength="1" stroke-dasharray="1"/>`).querySelector('path')
+      acts.push(t => { const p = out((t - at + 0.35) / 0.45); link.style.strokeDashoffset = 1 - p; link.style.opacity = p ? 1 : 0 })
+    }
+    icon(pin(point.x, point.y, at, main), point.icon, main ? 46 : 38, { color: '#17191c' }, main ? '#fff' : 'var(--accent)')
+    later.push(() => stand(chip({ label: name(point.item), value: point.value }, at), point.x, point.y, at + 0.1, { gap: 42, sides: point.x > middleX(M) ? ['r', 't', 'b', 'tr', 'br', 'l', 'tl', 'bl'] : ['l', 't', 'b', 'tl', 'bl', 'r', 'tr', 'br'] }))
+  }
+  later.forEach(place => place())
+  if (M.badge) {
+    const e = el('badge2', scene), [far, long] = M.badge, a = text(el('', e), far), b = text(el('', e), long)
+    count(a, far, start, stop - start); count(b, long, start, stop - start)
+    acts.push(t => { const p = spring((t - start) / 0.7); e.style.opacity = out((t - start) / 0.2); e.style.transform = `translate(-50%,0) scale(${0.7 + 0.3 * p})` })
+  }
+}
+const middleX = M => { const xs = M.points.map(point => point.x); return M.areas ? M.areas[0].x : (Math.min(...xs) + Math.max(...xs)) / 2 }
 
 const KINDS = {
   title(body) {
@@ -200,20 +333,7 @@ const KINDS = {
       fit(plate, 900, 140, 58, 34); arrive(plate, 0.5, 0, 0, 'rotate(-1.5deg)', 0.6)
     }
   },
-  map(body) {
-    const world = $('world')
-    for (const { src, reach } of S.map.layers) { const img = document.createElement('img'); img.src = src; Object.assign(img.style, { position: 'absolute', left: px(540 * (1 - reach)), top: px(1080 * (1 - reach)), width: px(1080 * reach), height: px(1920 * reach) }); world.append(img) }
-    if (S.map.path) {
-      const svg = `<svg style="position:absolute;inset:0;overflow:visible" width="1080" height="1920"><path class="deep" d="${S.map.path}" fill="#0008" transform="translate(6 14)"/><path class="area" d="${S.map.path}" fill="var(--strong)" fill-rule="evenodd"/><path class="edge" d="${S.map.path}" fill="none" stroke="#fff" stroke-width="5" stroke-linejoin="round" pathLength="1" stroke-dasharray="1"/></svg>`
-      el('abs', world, { inset: '-200% -200%', background: '#0005' }); const box = el('abs', world, { inset: 0 }, svg), [deep, area, edge] = box.querySelectorAll('path')
-      acts.push(t => { edge.style.strokeDashoffset = 1 - out((t - 1.1) / 1); area.style.opacity = 0.82 * out((t - 1.5) / 0.5); deep.style.opacity = out((t - 1.7) / 0.4) })
-    }
-    const label = text(el('label', $('scene'), { left: px(S.map.x), top: px(S.map.y) }), S.place)
-    arrive(label, S.map.path ? 1.7 : 1.3, 0, 30, 'translate(-50%,-50%)', 0.6)
-    if (!S.map.path) { const dot = el('ring', $('scene'), { left: px(S.map.x - 60), top: px(S.map.y + 20), width: '120px', height: '120px', borderColor: 'var(--accent)' }); acts.push(t => { const p = (t * 0.8) % 1; dot.style.transform = `scale(${0.3 + p})`; dot.style.opacity = t > 1.2 ? 1 - p : 0 }) }
-    acts.push(t => { const p = out(t / 1.5); world.style.transform = `scale(${0.25 * 4 ** p * (1 + 0.03 * t / S.length)})` })
-    $('shade').style.background = 'linear-gradient(#000d, #0009 22%, #0000 42%, #0000 74%, #000b)'
-  },
+  map(body) { geo() }, nearby(body) { geo() }, route(body) { geo() }, road(body) { geo() },
 }
 
 window.setScene = async spec => {
@@ -228,14 +348,16 @@ window.setScene = async spec => {
   if (S.main) {
     text(main, S.main)
     // A number is the largest thing on the screen, a sentence only fills the width.
-    fit(main, 940, S.kind === 'number' ? 330 : 250, /\d/.test(S.main) && S.main.length <= 9 ? (S.kind === 'number' ? 230 : 180) : 104, 46)
+    if (S.kind === 'number' && S.main.length <= 16) Object.assign(main.style, { whiteSpace: 'nowrap', textAlign: 'left' })  // a number stays with its unit; too much text only counts on the right side
+    fit(main, 840, S.kind === 'number' ? 330 : 250, /\d/.test(S.main) && S.main.length <= 9 ? (S.kind === 'number' ? 230 : 180) : 104, 46)
+    main.style.textAlign = ''
     const numeral = /^[^\d]{0,4}\d[\d.,]*\s?\S{0,4}$/.test(S.main)
     if (numeral && !S.light) { count(main, S.main, 0.35); acts.push(t => { const p = out((t - 0.3) / 0.3); main.style.opacity = p; main.style.transform = `translateY(${(1 - p) * 40}px)` }) } else letters(main, S.main, S.over ? 0.4 : 0.1, 0.03, S.light)
   }
   if (S.under) letters($('under'), S.under, 0.8, 0.02)
   if (S.source) { text($('source'), S.source); acts.push(t => { $('source').style.opacity = 0.85 * out((t - 0.8) / 0.4) }) }
   KINDS[S.kind]($('body'))
-  acts.push(t => { $('body').style.transform = `scale(${1 + 0.025 * t / S.length})` })
+  acts.push(t => { $('body').style.transform = `scale(${0.89 + 0.02 * t / S.length})` })
   // The chart starts under the heading, however many lines that takes.
   const end = $('head').offsetTop + $('head').offsetHeight
   $('body').style.top = px(Math.max(S.kind === 'number' || S.kind === 'title' ? 660 : 600, end + 40))

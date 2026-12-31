@@ -114,6 +114,7 @@ class Caption(BaseModel):
     words: list[tuple[float, float]] | None = Field(default=None, max_length=100)
     cuts: list[Cut] | None = Field(default=None, max_length=50)
     marks: list[str] | None = Field(default=None, max_length=5)
+    punch: bool = False
 
 
 class Picture(BaseModel):
@@ -131,6 +132,7 @@ class GraphicItem(BaseModel):
     label: str = Field(max_length=60)
     value: str = Field(default="", max_length=24)
     icon: str = Field(default="", max_length=60)
+    place: str = Field(default="", max_length=80)
     at: float | None = Field(default=None, ge=0)
 
 
@@ -149,6 +151,8 @@ class Graphic(BaseModel):
     total: int | None = Field(default=None, ge=5, le=50)
     place: str = Field(default="", max_length=80)
     query: str = Field(default="", max_length=80)
+    road: str = Field(default="", max_length=80)
+    minute: str = Field(default="", max_length=12)
     source: str = Field(default="", max_length=160)
     source_url: str = Field(default="", max_length=2000)
     fact: str = Field(default="", max_length=10)
@@ -162,7 +166,7 @@ class Graphic(BaseModel):
         """An edit in the page can leave too little to draw. Then the kind that needs less is used."""
         made = graphics.clean(self.model_dump())
         if made is None:
-            text = self.main or self.over or self.under or self.place or (self.items[0].label if self.items else "")
+            text = self.main or self.over or self.under or self.road or self.place or (self.items[0].label if self.items else "")
             if not text:
                 raise ValueError("graphic has no text")
             made = graphics.clean({"kind": "title", "main": text, "over": self.over if self.main else "", "icon": self.icon, "light": self.light})
@@ -213,8 +217,15 @@ class RenderRequest(BaseModel):
     options: Options | None = None
 
 
+class TemplateRequest(BaseModel):
+    sample: Sample
+    job: str | None = Field(default=None, pattern=r"^[0-9a-f]{1,40}$")  # take the picture from this edit
+
+
 class RewriteRequest(BaseModel):
-    note: str = Field(default="", max_length=1000)
+    note: str = Field(default="", max_length=2000)
+    revise: bool = False  # change the edit as the note asks, instead of a new one
+    scenes: list[Scene] | None = Field(default=None, min_length=1, max_length=100)
     options: Options | None = None
 
 
@@ -311,6 +322,16 @@ async def add_sample(file: list[UploadFile] = File(), name: str = Form(default="
             raise HTTPException(422, {"code": exc.code}) from None
 
 
+@router.post("/samples/save")
+def save_sample(body: TemplateRequest):
+    """Keep a changed template. A ready-made one stays as it is, and the change becomes a template of its own."""
+    sample = body.sample.model_dump()
+    if not sample["name"].strip():
+        raise HTTPException(422, "template needs a name")
+    poster = _file(body.job, "poster.jpg", "image/jpeg").path if body.job else None
+    return learn.save(sample, Path(poster) if poster else None)
+
+
 @router.delete("/samples/{sample_id}")
 def remove_sample(sample_id: str):
     learn.remove(sample_id)
@@ -386,6 +407,17 @@ def get_edit(job_id: str):
     return _get(job_id)
 
 
+def _edited(job: dict, scenes: list[Scene]) -> dict:
+    """The script with the scenes as they were changed in the page."""
+    if not job["script"]:
+        raise HTTPException(409, "no script yet")
+    clips = {clip["id"]: clip for clip in job["clips"] if not clip["skipped"]}
+    for scene in scenes:
+        if scene.clip not in clips or scene.end > clips[scene.clip]["duration"] + 0.1:
+            raise HTTPException(422, {"code": "script_invalid"})
+    return {**job["script"], "scenes": [scene.model_dump() for scene in scenes]}
+
+
 @router.post("/{job_id}/render")
 def render_edit(job_id: str, body: RenderRequest):
     """Render again with the edited script. Without a script it resumes the unfinished stages."""
@@ -394,13 +426,7 @@ def render_edit(job_id: str, body: RenderRequest):
     if body.options:
         changes["options"] = body.options.model_dump()
     if body.scenes is not None:
-        if not job["script"]:
-            raise HTTPException(409, "no script yet")
-        clips = {clip["id"]: clip for clip in job["clips"] if not clip["skipped"]}
-        for scene in body.scenes:
-            if scene.clip not in clips or scene.end > clips[scene.clip]["duration"] + 0.1:
-                raise HTTPException(422, {"code": "script_invalid"})
-        changes["script"] = {**job["script"], "scenes": [scene.model_dump() for scene in body.scenes]}
+        changes["script"] = _edited(job, body.scenes)
     if changes:
         store.update(job_id, **changes)
     if not runner.start(job_id, note=job.get("note", "")):
@@ -410,10 +436,17 @@ def render_edit(job_id: str, body: RenderRequest):
 
 @router.post("/{job_id}/rewrite")
 def rewrite_edit(job_id: str, body: RewriteRequest):
-    """Ask the model for a new script, then render it."""
-    _idle(job_id)
-    store.update(job_id, note=body.note, **({"options": body.options.model_dump()} if body.options else {}))
-    if not runner.start(job_id, rewrite=True, note=body.note):
+    """Ask the model for a new edit, or for the changes in the note, then render it."""
+    job = _idle(job_id)
+    changes: dict = {"options": body.options.model_dump()} if body.options else {}
+    if body.revise:
+        if not body.note.strip():
+            raise HTTPException(422, "nothing to change")
+        changes["script"] = _edited(job, body.scenes or [Scene(**scene) for scene in (job["script"] or {}).get("scenes", [])])
+    else:
+        changes["note"] = body.note
+    store.update(job_id, **changes)
+    if not runner.start(job_id, rewrite=not body.revise, revise=body.revise, note=body.note):
         raise HTTPException(409, "folder edit is running")
     return store.get(job_id)
 

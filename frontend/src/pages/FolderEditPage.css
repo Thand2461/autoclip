@@ -26,6 +26,16 @@
 .fe-learn { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 8px; }
 .fe-learn input[type="file"] { display: none; }
 .fe-learn .ac-input { width: 240px; }
+.fe-revise { display: grid; gap: 8px; justify-items: start; margin-bottom: 20px; padding: 16px; border: 1px solid var(--ac-line); border-radius: 12px; }
+.fe-revise .ac-hint { margin: 0; }
+.fe-revise textarea { width: 100%; min-height: 72px; }
+.fe-template-form { display: grid; gap: 12px; margin: 4px 0 12px; padding: 16px; border: 1px solid var(--ac-line); border-radius: 12px; }
+.fe-template-form label > span, .fe-template-form legend { display: block; margin-bottom: 4px; padding: 0; font-size: 12px; color: var(--ac-muted); }
+.fe-template-form fieldset { display: flex; flex-wrap: wrap; gap: 8px 16px; margin: 0; padding: 0; border: 0; }
+.fe-template-form legend { flex-basis: 100%; }
+.fe-template-form .fe-graphic-fields input[type="color"] { width: 100%; height: 36px; padding: 4px; }
+.fe-template-form textarea { min-height: 0; }
+.fe-template-form .fe-learn { margin: 0; }
 .fe-details { margin: 4px 0 12px; font-size: 13px; line-height: 1.6; color: var(--ac-sub); }
 .fe-details summary { cursor: pointer; color: var(--ac-ink); }
 .fe-details p { margin: 8px 0 0; }
@@ -103,7 +113,9 @@
 .fe-scene-name b { font-size: 14px; font-weight: 500; color: var(--ac-ink); margin-right: 8px; }
 .fe-scene-fields { display: grid; grid-template-columns: minmax(0, 1fr) 92px 92px; gap: 10px; }
 .fe-scene-fields span { display: block; margin-bottom: 4px; font-size: 12px; color: var(--ac-muted); }
-.fe-caption { margin-top: 8px; }
+.fe-line { display: flex; align-items: center; gap: 12px; margin-top: 8px; }
+.fe-line .ac-input { flex: 1; min-width: 0; }
+.fe-line .fe-check { flex: none; }
 .fe-cut { display: flex; align-items: center; gap: 8px; margin: 4px 0 0; font-size: 12.5px; color: var(--ac-sub); }
 .fe-picture { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 14px; margin-top: 14px; }
 .fe-picture-thumb { display: block; width: 64px; aspect-ratio: 9 / 16; object-fit: cover; border-radius: 8px; background: var(--ac-thumb); }

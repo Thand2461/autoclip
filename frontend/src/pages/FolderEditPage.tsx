@@ -11,7 +11,7 @@ import Timeline from '../features/folderEdit/Timeline'
 import WriterRow from '../features/folderEdit/WriterRow'
 import { useSceneHistory } from '../features/folderEdit/useSceneHistory'
 import {
-  errorText, folderEditApi, isActive, showError,
+  errorText, folderEditApi, GEO, isActive, showError,
   type EditJob, type EditOptions, type EditSummary, type Readiness,
 } from '../features/folderEdit/api'
 import './FolderEditPage.css'
@@ -130,7 +130,7 @@ const NewEdit: React.FC = () => {
           aria-label={t('folder_edit.note')} value={note} onChange={event => setNote(event.target.value)} />
         <WriterRow onChange={writer => setReady(value => value && { ...value, writer })} />
         <OptionRows value={options} onChange={setOptions} musicName={music?.name} onMusicFile={setMusic} />
-        {options.pictures && !(options.sample?.graphics && options.graphics !== false) && ready && (
+        {options.pictures && ready && (
           <Row label={t('folder_edit.picture_source')} hint={t('folder_edit.picture_source_hint')}>
             <div className="fe-music">
               <span>{ready.pictures === 'pexels' ? 'Pexels' : 'Openverse'}</span>
@@ -174,6 +174,7 @@ const EditResult: React.FC<{ id: string }> = ({ id }) => {
   const video = useRef<HTMLVideoElement>(null)
   const [options, setOptions] = useState<EditOptions>(DEFAULT_OPTIONS)
   const [note, setNote] = useState('')
+  const [feedback, setFeedback] = useState('')
   const [musicName, setMusicName] = useState('')
   const [run, setRun] = useState(0)
   const [sending, setSending] = useState(false)
@@ -189,6 +190,7 @@ const EditResult: React.FC<{ id: string }> = ({ id }) => {
       // Edits from before the built-in music only know an own file.
       setOptions({ ...DEFAULT_OPTIONS, ...next.options, music: next.options.music ?? 'own' })
       setNote(next.note ?? '')
+      if (next.status === 'done') setFeedback('')
       return false
     } catch (error) {
       if ((error as { response?: { status?: number } }).response?.status === 404) { navigate('/auto-edit'); return false }
@@ -255,10 +257,16 @@ const EditResult: React.FC<{ id: string }> = ({ id }) => {
         <div>
           {job.script && scenes.length > 0 && (
             <Section title={t('folder_edit.script')} count={scenes.length} description={job.script.idea || t('folder_edit.script_hint')}>
-              {job.script.picture_problem && scenes.some(scene => (scene.picture && !scene.picture.file) || (scene.graphic && ['map', 'photo'].includes(scene.graphic.kind) && !scene.graphic.file)) && (
+              {job.script.picture_problem && scenes.some(scene => (scene.picture && !scene.picture.file) || (scene.graphic && (scene.graphic.kind === 'photo' || GEO.includes(scene.graphic.kind)) && !scene.graphic.file)) && (
                 <p className="ac-note ac-note--warn">{errorText(job.script.picture_problem)}</p>
               )}
               {job.script.facts_problem && <p className="ac-note ac-note--warn">{errorText(job.script.facts_problem)}</p>}
+              <div className="fe-revise">
+                <b>{t('folder_edit.revise')}</b>
+                <p className="ac-hint">{t('folder_edit.revise_hint')}</p>
+                <textarea className="ac-input ac-textarea" maxLength={2000} rows={3} aria-label={t('folder_edit.revise')} value={feedback} disabled={busy} onChange={event => setFeedback(event.target.value)} />
+                <Btn disabled={busy || !drawable || !feedback.trim()} onClick={() => act(() => folderEditApi.rewrite(job.id, { note: feedback.trim(), options, revise: true, scenes }))}>{t('folder_edit.revise_do')}</Btn>
+              </div>
               <Timeline job={job} scenes={scenes} onChange={setScenes} video={video} disabled={busy} history={{ undo, redo }}
                 changed={scenes !== job.script.scenes} onRender={() => { if (drawable) void render() }}
                 shows={{ headline: options.headline, graphics: options.graphics !== false, pictures: options.pictures, sounds: options.sounds, music: options.music === 'off' ? '' : options.music === 'own' ? musicName || t('folder_edit.music_own') : t(`folder_edit.music_${options.music}`) }}
@@ -270,7 +278,7 @@ const EditResult: React.FC<{ id: string }> = ({ id }) => {
                 <Btn variant="cta" disabled={busy || !drawable} onClick={render}>{t('folder_edit.render')}</Btn>
               </div>
               <WriterRow disabled={busy} />
-              <TemplateRow disabled={busy} value={options.sample ?? null} onChange={sample => setOptions(current => withTemplate(current, sample))} />
+              <TemplateRow job={job} disabled={busy} value={options.sample ?? null} onChange={sample => setOptions(current => withTemplate(current, sample))} />
               <textarea className="ac-input ac-textarea fe-field" style={{ minHeight: 72 }} maxLength={1000} placeholder={t('folder_edit.note')}
                 aria-label={t('folder_edit.note')} value={note} disabled={busy} onChange={event => setNote(event.target.value)} />
               <div className="fe-actions">

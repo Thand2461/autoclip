@@ -4,6 +4,7 @@ from __future__ import annotations
 import hashlib
 import itertools
 import json
+import math
 import re
 import shutil
 import threading
@@ -18,7 +19,7 @@ from PIL import Image, ImageFont
 from backend.services.studio import subject_matte
 from backend.utils.ffmpeg_utils import get_ffmpeg_path
 
-from . import graphics, media, stumbles
+from . import faces, graphics, media, stumbles
 
 W, H, FPS = 1080, 1920, 30
 FONTS = Path(__file__).resolve().parents[2] / "assets" / "fonts"
@@ -27,7 +28,10 @@ BAR = {"left": 134, "width": 22, "text": 180, "right": 900, "middle": 1288, "siz
 EDGES = {"leak": (22, 8), "white": (8, 4), "black": (12, 6)}  # light laid over the moment a graphic comes or goes: number of frames, and which one is the moment
 MATTE_W, MATTE_H = 270, 480
 WORDS_PER_CAPTION = 4
-RECIPE = 4  # raise it when a change here makes scenes look different, so finished scenes are rendered again
+MOST_WORDS = 6  # more than this on the screen at once is not read on a phone
+LOWEST = 380    # captions end above the title and the buttons that TikTok, Reels and Shorts lay over the bottom
+PUNCH, PUNCH_IN = 0.16, 0.45  # how far the picture comes closer at an important line, and in how many seconds
+RECIPE = 5  # raise it when a change here makes scenes look different, so finished scenes are rendered again
 SOUNDS = Path(__file__).resolve().parents[2] / "assets" / "sounds"
 VOICE_LUFS, MUSIC_LUFS = -14.0, -24.0  # the music also ducks under speech
 EFFECTS = {"whoosh": 0.22, "pop": 0.22, "hit": 0.4}
@@ -53,7 +57,7 @@ def look_of(options: dict[str, Any]) -> dict[str, Any]:
     learned = sample.get("captions")
     if sample.get("layout") == "bar":
         theme = {**graphics.THEME, **(sample.get("theme") or {})}
-        return {**base, "layout": "bar", "words": 11, "active": _ass_color(theme["accent"]), "headline": _ass_color(theme["accent"]), "upper": bool(learned and learned["upper"])}
+        return {**base, "layout": "bar", "words": MOST_WORDS, "active": _ass_color(theme["accent"]), "headline": _ass_color(theme["accent"]), "upper": bool(learned and learned["upper"])}
     if not learned:
         return base
     color, accent = _ass_color(learned["color"]), _ass_color(learned["accent"]) if learned["accent"] else None
@@ -64,9 +68,9 @@ def look_of(options: dict[str, Any]) -> dict[str, Any]:
         factor = (1.9 if learned["upper"] else 2.6) if narrow else (2.19 if learned["upper"] else 2.87)
         size = round(max(44, min(160 if narrow else 130, learned["letters"] * W * factor)))
     # The line ends below the baseline. Stay clear of the edges, where apps put their own buttons.
-    margin = round(max(120, min(1500, H * (1 - learned["base"]) - (0.22 if narrow else 0.28) * size))) if learned["base"] else base["margin"]
+    margin = round(max(LOWEST, min(1500, H * (1 - learned["base"]) - (0.22 if narrow else 0.28) * size))) if learned["base"] else base["margin"]
     return {**base, "font": "Barlow Condensed Black" if narrow else base["font"], "caption": color, "active": color if pill or not accent else accent, "pill": pill, "headline": accent or color, "upper": learned["upper"],
-            "words": learned["words"], "size": size, "margin": margin, "box": bool(learned["plate"]),
+            "words": min(MOST_WORDS, learned["words"]), "size": size, "margin": margin, "box": bool(learned["plate"]),
             "plate": _ass_color(learned["plate"]) if learned["plate"] else base["plate"], "outline": round(size * (0.23 if learned["plate"] else 0.055))}
 
 
@@ -134,6 +138,15 @@ def _bar_events(words: list[str], stressed: set[int], start: float, end: float, 
     return events
 
 
+def _breaks(words: list[str], stressed: set[int], count: int) -> list[int]:
+    """Where the caption changes: in parts of about the same length, but not inside the stressed phrase or right beside a number."""
+    edges = [0]
+    for i in range(1, count):
+        aim, low, high = i * len(words) / count, max(edges[-1] + 1, len(words) - (count - i) * MOST_WORDS), min(edges[-1] + MOST_WORDS, len(words) - (count - i))
+        edges.append(min(range(low, high + 1), key=lambda k: abs(k - aim) + 2.5 * (k in stressed and k - 1 in stressed) + 1.5 * (words[k - 1][-1:].isdigit() or words[k][:1].isdigit())))
+    return [*edges, len(words)]
+
+
 def caption_ass(captions: list[dict[str, Any]], parts: list[tuple[float, float]], look: dict[str, Any], window: tuple[float, float] | None = None,
                 hidden: tuple[float, float] | None = None) -> str:
     """``window`` limits the captions to that part of the scene, ``hidden`` keeps them out of one."""
@@ -174,8 +187,8 @@ def caption_ass(captions: list[dict[str, Any]], parts: list[tuple[float, float]]
         stressed = marked(words, cue.get("marks") or [])
         stressed = {i - kept[0] for i in stressed}
         words, times = words[kept[0]:kept[-1] + 1], times[kept[0]:kept[-1] + 1]
-        count = max(1, round(len(words) / look["words"]))
-        edges = [round(i * len(words) / count) for i in range(count + 1)]
+        count = max(1, round(len(words) / look["words"]), math.ceil(len(words) / MOST_WORDS))
+        edges = _breaks(words, stressed, count)
         for low, high in itertools.pairwise(edges):
             if bar:
                 events += _bar_events(words[low:high], {i - low for i in stressed if low <= i < high}, times[low][0], times[high - 1][1], look)
@@ -314,20 +327,46 @@ def plan_scene(index: int, scene: dict[str, Any], clip: dict[str, Any], levels: 
     pieces = [(a, b, 1.12 if (index + number) % 2 else 1.0) for a, b, number in shots(parts, captions, pace)] if pace else None
     plan = {
         "start": start, "end": end, "parts": parts, "length": total, "window": window, "picture": path if window and not graphic else None, "graphic": None, "edges": [],
-        "zoom": 1.08 if index % 2 and options.get("zoom", True) else 1.0, "pieces": pieces, "look": look, "captions": text,
+        "faces": [spot for spot in clip.get("faces") or [] if start - 1.5 <= spot[0] <= end + 1.5], "punches": _punches(captions, parts, window if graphic else None), "zoom": 1.08 if index % 2 and options.get("zoom", True) else 1.0, "pieces": pieces, "look": look, "captions": text,
         "headline": _plain(scene.get("headline") or "").upper() if options.get("headline", True) else "", "text_at": text_at,
     }
-    plan["base_key"] = _key(clip["file"], bool(clip.get("hdr")), start, end, parts, pieces or plan["zoom"])
+    plan["base_key"] = _key(clip["file"], bool(clip.get("hdr")), start, end, parts, pieces or plan["zoom"], plan["punches"], plan["faces"])
     if graphic:
         # Item times become seconds of the graphic. What stays the same keeps its key, so it is not drawn twice.
         at = [None if item.get("at") is None else round(remap(parts, item["at"]) - window[0], 2) for item in graphic["items"]]
         theme = (options.get("sample") or {}).get("theme") or {}
-        described = {key: graphic.get(key) for key in ("kind", "over", "main", "under", "icon", "source", "place", "file", "mark", "share", "total", "light")}
+        described = {key: graphic.get(key) for key in ("kind", "over", "main", "under", "icon", "source", "place", "road", "file", "mark", "share", "total", "light")}
         described["items"] = [{**item, "at": moment} for item, moment in zip(graphic["items"], at, strict=True)]
         frames = max(1, round((window[1] - window[0]) * FPS))
         plan["graphic"] = {"key": _key(graphics.drawing(), described, theme, frames), "described": described, "theme": theme, "frames": frames}
     plan["key"] = _key(plan["base_key"], plan["headline"], text_at, look["headline"], text, window, path.name if plan["picture"] else plan["graphic"] and plan["graphic"]["key"])
     return plan
+
+
+def _punches(captions: list[dict[str, Any]], parts: list[tuple[float, float]], covered: tuple[float, float] | None) -> list[tuple[float, float]]:
+    """When the picture comes closer to the speaker. Lines in a row make one movement, and none happens behind a graphic."""
+    found: list[tuple[float, float]] = []
+    for caption in captions:
+        if not caption.get("punch"):
+            continue
+        a, b = round(remap(parts, caption["start"]), 3), round(remap(parts, caption["end"]), 3)
+        if b - a < 0.6 or (covered and a < covered[1] and b > covered[0]):
+            continue
+        if found and a - found[-1][1] < 0.4:
+            found[-1] = (found[-1][0], b)
+        else:
+            found.append((a, b))
+    return found
+
+
+def _closer(punches: list[tuple[float, float]], total: float) -> str:
+    """Filter for the punches: a soft start, then the picture stays close until the line ends and jumps back, like a second camera."""
+    if not punches:
+        return ""
+    terms = [f"between(t,{a},{total + 1 if total - b < 0.4 else b})*(1-pow(1-min(1,max(0,(t-{a})/{PUNCH_IN})),3))".replace("t,", "on/FPS,").replace("(t-", "(on/FPS-").replace("FPS", str(FPS)) for a, b in punches]
+    cut = f"({PUNCH / (1 + PUNCH):.4f}*({'+'.join(terms)}))"  # share of the frame that falls away
+    x0, x1, y0, y1 = f"W*{cut}/2", f"W-W*{cut}/2", f"H*{cut}*0.35", f"H-H*{cut}*0.65"
+    return f",perspective=x0='{x0}':y0='{y0}':x1='{x1}':y1='{y0}':x2='{x0}':y2='{y1}':x3='{x1}':y3='{y1}':interpolation=cubic:eval=frame"
 
 
 def _window(parts: list[tuple[float, float]], item: dict[str, Any]) -> tuple[float, float] | None:
@@ -391,11 +430,11 @@ def _cut(plan: dict[str, Any], clip: dict[str, Any], work: Path, target: Path) -
     for i, (a, b, zoom) in enumerate(pieces):
         zw, zh = round(W * zoom / 2) * 2, round(H * zoom / 2) * 2
         graph.append(f"[0:v]trim={a - origin:.4f}:{b - origin:.4f},setpts=PTS-STARTPTS,fps={FPS},scale={zw}:{zh}:force_original_aspect_ratio=increase,"
-                     f"crop={W}:{H}:(iw-ow)/2:(ih-oh)*0.35,setsar=1{colour}[v{i}]")
+                     f"crop={W}:{H}:{faces.crop(faces.path(plan.get('faces') or [], a, b))}:(ih-oh)*0.35,setsar=1{colour}[v{i}]")
     for i, (a, b) in enumerate(plan["parts"]):
         graph.append(f"[0:a]atrim={a - origin:.4f}:{b - origin:.4f},asetpts=PTS-STARTPTS,aresample=48000,aformat=channel_layouts=stereo,"
                      f"afade=t=in:d=0.012,afade=t=out:st={max(0, b - a - 0.015):.4f}:d=0.015[a{i}]")
-    graph.append("".join(f"[v{i}]" for i in range(len(pieces))) + f"concat=n={len(pieces)}:v=1:a=0[v]")
+    graph.append("".join(f"[v{i}]" for i in range(len(pieces))) + f"concat=n={len(pieces)}:v=1:a=0{_closer(plan['punches'], plan['length']) if plan.get('punches') else ''}[v]")
     graph.append("".join(f"[a{i}]" for i in range(len(plan["parts"]))) + f"concat=n={len(plan['parts'])}:v=0:a=1[a]")
     temp = work / target.name
     media.ffmpeg("-ss", f"{origin:.4f}", "-i", clip["path"], "-t", f"{plan['end'] - origin + 0.5:.4f}", "-filter_complex", ";".join(graph),
@@ -565,6 +604,9 @@ def render(job: dict[str, Any], folder: Path, progress: Callable[[float], None],
     _lights(work)
     scenes, options = job["script"]["scenes"], job["options"]
     levels = {clip_id: media.loudness(folder / "work" / f"{clip_id}.wav") for clip_id in {scene["clip"] for scene in scenes}}
+    for clip_id in levels:
+        if faces.is_wide(clips[clip_id]):
+            clips[clip_id]["faces"] = faces.find(clips[clip_id], [(scene["start"], scene["end"]) for scene in scenes if scene["clip"] == clip_id], folder, check)
     plans = [plan_scene(i, scene, clips[scene["clip"]], levels[scene["clip"]], options, folder / "pictures") for i, scene in enumerate(scenes)]
     link(plans, (options.get("sample") or {}).get("transition") or "cut")
     drawing = [plan["graphic"] for plan in plans if plan["graphic"]]

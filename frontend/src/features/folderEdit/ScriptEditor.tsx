@@ -49,8 +49,12 @@ const ScriptEditor: React.FC<{ job: EditJob; scenes: EditScene[]; onChange: (sce
             </div>
             {scene.captions.map((caption, i) => (
               <React.Fragment key={i}>
-              <input className="ac-input fe-caption" maxLength={300} value={caption.text} disabled={disabled} aria-label={t('folder_edit.captions')}
+              <div className="fe-line">
+              <input className="ac-input" maxLength={300} value={caption.text} disabled={disabled} aria-label={t('folder_edit.captions')}
                 onChange={event => patch(index, { captions: scene.captions.map((c, k) => (k === i ? { ...c, text: event.target.value } : c)) })} />
+              {!scene.graphic && <label className="fe-check"><input type="checkbox" checked={!!caption.punch} disabled={disabled}
+                onChange={event => patch(index, { captions: scene.captions.map((c, k) => (k === i ? { ...c, punch: event.target.checked } : c)) })} /> {t('folder_edit.punch')}</label>}
+              </div>
               {!!caption.cuts?.length && (
                 <p className="fe-cut">{t('folder_edit.removed', { text: caption.cuts.map(cut => `“${cut.text}”`).join(', ') })}
                   <Btn variant="text" size="sm" disabled={disabled} onClick={() => patch(index, {

@@ -24,16 +24,16 @@ def cancel(job_id: str) -> None:
         _cancelled.add(job_id)
 
 
-def start(job_id: str, *, rewrite: bool = False, note: str = "") -> bool:
+def start(job_id: str, *, rewrite: bool = False, revise: bool = False, note: str = "") -> bool:
     if not store.claim(job_id):
         return False
     with _guard:
         _cancelled.discard(job_id)
-    _executor.submit(_run, job_id, rewrite, note)
+    _executor.submit(_run, job_id, rewrite, note, revise)
     return True
 
 
-def _run(job_id: str, rewrite: bool, note: str) -> None:
+def _run(job_id: str, rewrite: bool, note: str, revise: bool = False) -> None:
     def check() -> None:
         with _guard:
             if job_id in _cancelled:
@@ -60,7 +60,13 @@ def _run(job_id: str, rewrite: bool, note: str) -> None:
             store.update(job_id, clips=_collect(folder, stage("filtering"), check))
         _listen(job_id, folder, stage("listening"), check)
         job = store.get(job_id)
-        if rewrite or not job["script"]:
+        if revise and job["script"]:
+            stage("writing")
+            current = job["script"]
+            result = {**current, **script.write(job["clips"], job["options"], note, check, current.get("facts") or [], current)}
+            check()
+            job = store.update(job_id, script=result, feedback=[*(job.get("feedback") or []), note][-20:])
+        elif rewrite or not job["script"]:
             facts, problem = [], ""
             if (job["options"].get("sample") or {}).get("facts") and job["options"].get("facts", True) and script.directed(job["options"]):
                 stage("researching")
@@ -69,7 +75,7 @@ def _run(job_id: str, rewrite: bool, note: str) -> None:
             stage("writing")
             result = {**script.write(job["clips"], job["options"], note, check, facts), "facts_problem": problem}
             check()
-            job = store.update(job_id, script=result)
+            job = store.update(job_id, script=result, feedback=[])
         if any(pictures.wanted(scene) for scene in job["script"]["scenes"]):
             problem = pictures.illustrate(job["script"]["scenes"], folder, stage("illustrating"), check)
             job = store.update(job_id, script={**job["script"], "picture_problem": problem})
